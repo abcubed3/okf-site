@@ -2000,6 +2000,18 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 closeMobileDrawer(true);
             }
         });
+
+        const desktopMediaQuery = window.matchMedia('(min-width: 769px)');
+        const handleViewportChange = (e) => {
+            if (e.matches && !mobileDrawerBackdrop.hidden) {
+                closeMobileDrawer(false);
+            }
+        };
+        if (typeof desktopMediaQuery.addEventListener === 'function') {
+            desktopMediaQuery.addEventListener('change', handleViewportChange);
+        } else if (typeof desktopMediaQuery.addListener === 'function') {
+            desktopMediaQuery.addListener(handleViewportChange);
+        }
     }
 
     // Defer Firebase Analytics initialization until after interactive UI setup completes;

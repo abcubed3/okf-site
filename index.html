@@ -46,8 +46,10 @@
 </head>
 
 <body>
-    <div class="glow-sphere glow-sphere-1" aria-hidden="true"></div>
-    <div class="glow-sphere glow-sphere-2" aria-hidden="true"></div>
+    <div class="ambient-glow" aria-hidden="true">
+        <div class="glow-sphere glow-sphere-1"></div>
+        <div class="glow-sphere glow-sphere-2"></div>
+    </div>
 
     <header class="site-header">
         <div class="header-container">
@@ -56,7 +58,7 @@
                 <span class="logo-text">OKFgo</span>
             </a>
 
-            <nav class="site-nav" aria-label="Main Navigation">
+            <nav class="site-nav" id="site-nav" aria-label="Main Navigation">
                 <a href="#quickstart" class="nav-link">Quickstart</a>
                 <a href="#how-it-works" class="nav-link">How It Works</a>
                 <a href="#cli" class="nav-link">CLI</a>

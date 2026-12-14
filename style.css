@@ -87,7 +87,6 @@ html {
 }
 
 body {
-    overflow-x: hidden;
     position: relative;
     min-height: 100vh;
 }
@@ -107,29 +106,36 @@ a:hover {
 }
 
 /* Subtle Ambient Glow */
+.ambient-glow {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+}
+
 .glow-sphere {
     position: absolute;
     border-radius: 50%;
     filter: blur(140px);
     opacity: 0.35;
     pointer-events: none;
-    z-index: -1;
 }
 
 .glow-sphere-1 {
-    width: 560px;
+    width: min(560px, 100%);
     height: 560px;
     background: radial-gradient(circle, rgba(0, 242, 254, 0.25) 0%, rgba(59, 130, 246, 0.06) 70%);
     top: -120px;
-    right: -120px;
+    right: 0;
 }
 
 .glow-sphere-2 {
-    width: 600px;
+    width: min(600px, 100%);
     height: 600px;
     background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%);
     top: 520px;
-    left: -200px;
+    left: 0;
 }
 
 [data-theme="light"] .glow-sphere {
@@ -505,6 +511,7 @@ p code, li code {
     overflow-x: auto;
     white-space: nowrap;
     flex: 1;
+    min-width: 0;
 }
 
 .install-cmd.is-multiline {
@@ -598,7 +605,16 @@ p code, li code {
     gap: 1.25rem;
 }
 
+.quick-start-grid > *,
+.how-grid > *,
+.playground-grid > *,
+.pillars-grid > *,
+.bfs-steps > * {
+    min-width: 0;
+}
+
 .step-card {
+    min-width: 0;
     background: var(--bg-panel);
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
@@ -665,6 +681,7 @@ p code, li code {
     margin: 0;
     overflow-x: auto;
     flex: 1;
+    min-width: 0;
     line-height: 1.5;
 }
 
@@ -1639,6 +1656,7 @@ p code, li code {
     gap: 0.35rem;
     flex-wrap: wrap;
     align-items: center;
+    min-width: 0;
 }
 
 .tag-pill,
@@ -1647,6 +1665,8 @@ p code, li code {
     font-size: 0.74rem;
     padding: 0.1rem 0.45rem;
     border-radius: 4px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .tag-pill {
@@ -2079,7 +2099,9 @@ p code, li code {
 }
 
 .mobile-nav-link {
-    display: block;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     padding: 0.65rem 0.75rem;
     border-radius: 8px;
     color: var(--text-primary);
@@ -2513,6 +2535,12 @@ p code, li code {
 
     .header-container {
         padding: 0.75rem 1rem;
+    }
+
+    .code-block-container code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
     }
 
     .hero-section {
