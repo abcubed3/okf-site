@@ -24,6 +24,7 @@ jobs:
             --source . \
             --region us-east4 \
             --allow-unauthenticated \
+            --no-cpu-throttling \
             --set-env-vars GA_MEASUREMENT_ID=${{ secrets.GA_MEASUREMENT_ID }},GA_API_SECRET=${{ secrets.GA_API_SECRET }}
 
       - run: |
