@@ -27,8 +27,9 @@ jobs:
             --set-env-vars GA_MEASUREMENT_ID=${{ secrets.GA_MEASUREMENT_ID }},GA_API_SECRET=${{ secrets.GA_API_SECRET }}
 
       - run: |
-          mkdir -p public
-          cp -r index.html style.css app.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          mkdir -p public public/wasm
+          cp -r index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          cp -r wasm/* public/wasm/ 2>/dev/null || true
           curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
       
       - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
