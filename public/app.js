@@ -1,5 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+import { parseConceptMarkdown } from "./okf-parser.js";
 
 // ==========================================
 // OKF-go CLI Homepage Interactive Logic
@@ -101,7 +102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         go: {
             cmd: 'go install github.com/abcubed3/okf/cmd/okf@latest',
             multiline: false,
-            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.24+).'
+            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.27+).'
         },
         agent: {
             cmd: `Install OKF in this workspace:
@@ -294,7 +295,9 @@ jobs:
             code: `services:
   okf-mcp:
     image: ghcr.io/abcubed3/okf:latest
-    command: ["mcp", "--bundle", "/bundle", "--transport", "http", "--port", "8080"]
+    command: mcp --bundle /bundle --transport http --bind 0.0.0.0 --port 8080
+    environment:
+      OKF_MCP_TOKEN: "\${OKF_MCP_TOKEN:-change-me}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -574,201 +577,29 @@ jobs:
     }
 
     function parseEditorInput() {
-        const content = playgroundTextarea.value;
-        const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/;
-        const match = content.match(frontmatterRegex);
+        const parsed = parseConceptMarkdown(playgroundTextarea.value);
 
-        if (!match) {
-            setParserStatus('error', 'Missing --- frontmatter ---');
+        setParserStatus(parsed.statusType, parsed.statusMessage);
+        if (!parsed.ok) {
             clearParsedUI();
-            if (outBody) outBody.textContent = content;
+            if (outBody) outBody.textContent = parsed.bodyText;
             return;
         }
 
-        const frontmatterText = match[1];
-        const bodyText = match[2] || '';
-
-        const frontmatter = {};
-        const tagsList = [];
-        const sourcesList = [];
-        const verifiedEntries = [];
-        let currentVerifiedEntry = null;
-        let generatedAt = null;
-        let inVerifiedBlock = false;
-        let inSourcesBlock = false;
-        let inGeneratedBlock = false;
-        let inTagsBlock = false;
-
-        frontmatterText.split(/\r?\n/).forEach(line => {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('#')) return;
-
-            if (trimmed.startsWith('tags:')) {
-                inTagsBlock = true;
-                inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-            } else if (trimmed.startsWith('sources:')) {
-                inSourcesBlock = true;
-                inTagsBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-            } else if (trimmed.startsWith('generated:')) {
-                inGeneratedBlock = true;
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineAt) generatedAt = inlineAt[1];
-            } else if (trimmed.startsWith('verified:')) {
-                inVerifiedBlock = true;
-                inTagsBlock = inSourcesBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineBy = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineBy) {
-                    verifiedEntries.push({ by: inlineBy[1], at: inlineAt ? inlineAt[1] : null });
-                }
-            } else if (line.match(/^[a-zA-Z0-9_-]+:/)) {
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-            }
-
-            if (inTagsBlock && trimmed.startsWith('-')) {
-                const tagItem = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
-                if (tagItem) tagsList.push(tagItem);
-            }
-
-            if (inSourcesBlock) {
-                const srcMatch = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
-                if (srcMatch) {
-                    const uri = srcMatch[1].trim().replace(/^["']|["']$/g, '');
-                    if (uri) sourcesList.push(uri);
-                }
-            }
-
-            if (inGeneratedBlock && !trimmed.startsWith('generated:')) {
-                const genAtMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (genAtMatch) generatedAt = genAtMatch[1];
-            }
-
-            if (inVerifiedBlock && !trimmed.startsWith('verified:')) {
-                if (trimmed.startsWith('-')) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
-                } else if (!currentVerifiedEntry) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
-                }
-                const byMatch = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                if (byMatch && currentVerifiedEntry) currentVerifiedEntry.by = byMatch[1];
-                const atMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (atMatch && currentVerifiedEntry) currentVerifiedEntry.at = atMatch[1];
-            }
-
-            const isIndented = /^\s/.test(line);
-            const separatorIdx = line.indexOf(':');
-            if (!isIndented && separatorIdx > 0 && !trimmed.startsWith('-')) {
-                const key = line.substring(0, separatorIdx).trim();
-                let val = line.substring(separatorIdx + 1).trim();
-
-                if (val.startsWith('[') && val.endsWith(']')) {
-                    val = val.substring(1, val.length - 1)
-                        .split(',')
-                        .map(item => item.trim().replace(/^["']|["']$/g, ''))
-                        .filter(Boolean);
-                } else if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-                    val = val.substring(1, val.length - 1);
-                }
-
-                if (!frontmatter[key] && val !== '') {
-                    frontmatter[key] = val;
-                }
-            }
-        });
-
-        if (tagsList.length > 0 && !Array.isArray(frontmatter.tags)) {
-            frontmatter.tags = tagsList;
-        }
-
-        if (!frontmatter.type) {
-            setParserStatus('error', 'Missing "type" (skipped in v0.3)');
-            clearParsedUI();
-            if (outBody) outBody.textContent = bodyText;
-            return;
-        }
-
-        if (!frontmatter.title || !frontmatter.description) {
-            setParserStatus('warning', 'Missing recommended title/description');
-        } else {
-            setParserStatus('success', 'Valid OKF v0.3');
-        }
-
-        const linkRegex = /\[([^\]]+)\]\(([^)]+\.md)\)/g;
-        const links = [];
-        let linkMatch;
-        while ((linkMatch = linkRegex.exec(bodyText)) !== null) {
-            links.push(linkMatch[2]);
-        }
-
-        let inferredId = 'concepts/untitled';
-        if (frontmatter.title) {
-            const lowerType = frontmatter.type.toLowerCase();
-            const folder = lowerType.includes('table') ? 'tables'
-                : lowerType.includes('metric') ? 'metrics'
-                : lowerType.includes('api') ? 'apis'
-                : 'concepts';
-            const slug = frontmatter.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-            inferredId = `${folder}/${slug}`;
-        }
-
-        if (outId) outId.textContent = inferredId;
-        if (outVersion) {
-            const rawVer = String(frontmatter.okf_version || '0.3').replace(/^v/i, '');
-            outVersion.textContent = `v${rawVer}`;
-        }
-        if (outType) outType.textContent = frontmatter.type;
-        if (outTitle) outTitle.textContent = frontmatter.title || '(Untitled)';
-        if (outDesc) outDesc.textContent = frontmatter.description || '(No description)';
-        if (outStatus) {
-            const statusVal = frontmatter.status || 'stable';
-            outStatus.textContent = (statusVal === 'deprecated' && frontmatter.superseded_by)
-                ? `deprecated → ${frontmatter.superseded_by}`
-                : statusVal;
-        }
-        if (outStale) outStale.textContent = frontmatter.stale_after || 'None';
-
-        if (outVerified) {
-            const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
-            const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
-            const currentEntries = validEntries.filter(entry => {
-                if (Number.isNaN(genMs)) return true;
-                if (!entry.at) return false;
-                const verMs = Date.parse(entry.at);
-                return !Number.isNaN(verMs) && verMs >= genMs;
-            });
-
-            let derivedTier = 'unverified';
-            if (currentEntries.length > 0) {
-                const hasHuman = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'));
-                derivedTier = hasHuman ? 'human-reviewed' : 'machine-confirmed';
-            }
-
-            let verText = derivedTier;
-            if (currentEntries.length > 0) {
-                verText += ` (${currentEntries.map(e => e.by).join(', ')})`;
-            } else if (validEntries.length > 0) {
-                verText += ' (outdated: verified.at < generated.at)';
-            }
-            outVerified.textContent = verText;
-        }
-
-        if (outResource) outResource.textContent = frontmatter.resource || 'None';
+        if (outId) outId.textContent = parsed.inferredId;
+        if (outVersion) outVersion.textContent = parsed.version;
+        if (outType) outType.textContent = parsed.type;
+        if (outTitle) outTitle.textContent = parsed.title;
+        if (outDesc) outDesc.textContent = parsed.description;
+        if (outStatus) outStatus.textContent = parsed.lifecycleStatus;
+        if (outStale) outStale.textContent = parsed.staleAfter;
+        if (outVerified) outVerified.textContent = parsed.trust.displayText;
+        if (outResource) outResource.textContent = parsed.resource;
 
         if (outTags) {
             outTags.innerHTML = '';
-            const tags = Array.isArray(frontmatter.tags)
-                ? frontmatter.tags
-                : (frontmatter.tags ? [frontmatter.tags] : []);
-            if (tags.length > 0) {
-                tags.forEach(tag => {
+            if (parsed.tags.length > 0) {
+                parsed.tags.forEach(tag => {
                     const pill = document.createElement('span');
                     pill.className = 'tag-pill';
                     pill.textContent = tag;
@@ -781,8 +612,8 @@ jobs:
 
         if (outSources) {
             outSources.innerHTML = '';
-            if (sourcesList.length > 0) {
-                sourcesList.forEach(src => {
+            if (parsed.sources.length > 0) {
+                parsed.sources.forEach(src => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = src.replace(/^https?:\/\//, '');
@@ -795,8 +626,8 @@ jobs:
 
         if (outLinks) {
             outLinks.innerHTML = '';
-            if (links.length > 0) {
-                links.forEach(link => {
+            if (parsed.links.length > 0) {
+                parsed.links.forEach(link => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = link;
@@ -807,7 +638,7 @@ jobs:
             }
         }
 
-        if (outBody) outBody.textContent = bodyText.trimStart();
+        if (outBody) outBody.textContent = parsed.bodyText.trimStart();
     }
 
     if (playgroundTextarea) {
