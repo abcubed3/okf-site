@@ -13,10 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: |
+      - name: Stage static site assets
+        run: |
           mkdir -p public
           cp -r index.html style.css app.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
-          curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
+
+      - name: Test installer fetch script
+        run: sh ./scripts/test-fetch-install.sh
+
+      - name: Fetch and verify commit-pinned install.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: sh ./scripts/fetch-install.sh
       - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
