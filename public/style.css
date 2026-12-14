@@ -433,7 +433,7 @@ p code, li code {
 /* Multi-method Install Box */
 .install-box {
     width: 100%;
-    max-width: 620px;
+    max-width: 680px;
     margin-top: 0.5rem;
     background-color: var(--bg-panel);
     border: 1px solid var(--border-subtle);
@@ -445,6 +445,7 @@ p code, li code {
 
 .install-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
     margin-bottom: 0.5rem;
     border-bottom: 1px solid var(--border-subtle);
@@ -461,6 +462,7 @@ p code, li code {
     padding: 0.35rem 0.75rem;
     border-radius: 6px;
     cursor: pointer;
+    white-space: nowrap;
     transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
@@ -592,7 +594,7 @@ p code, li code {
 
 .quick-start-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem;
 }
 
@@ -1028,6 +1030,12 @@ p code, li code {
 
 .integration-code-box {
     padding: 1rem 1.1rem;
+}
+
+.integration-note {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.5;
 }
 
 /* Screen-reader utility */

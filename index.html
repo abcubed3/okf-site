@@ -131,6 +131,12 @@
                         <button class="install-tab active" type="button" role="tab" aria-selected="true" aria-controls="install-panel" id="install-tab-shell" data-install="shell">
                             macOS / Linux
                         </button>
+                        <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-docker" data-install="docker">
+                            Docker
+                        </button>
+                        <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-windows" data-install="windows">
+                            Windows
+                        </button>
                         <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-go" data-install="go">
                             Go Install
                         </button>
@@ -146,7 +152,7 @@
                         </button>
                     </div>
                     <p class="install-hint" id="install-hint">
-                        Installs a single zero-dependency binary. Windows &amp; Linux archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
+                        Installs a SHA-256 verified, zero-dependency binary. Pre-built archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
                     </p>
                 </div>
 
@@ -170,46 +176,47 @@
                     <article class="step-card">
                         <div class="step-badge">1</div>
                         <div class="step-header">
-                            <h3 class="step-title">Harvest or author</h3>
-                            <p class="step-desc">Bootstrap linked Markdown concepts from any repo, schema, or spec.</p>
+                            <h3 class="step-title">Scaffold or harvest</h3>
+                            <p class="step-desc">Create a starter OKF v0.3 bundle with .gitignore in seconds.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-1">okf harvest git --output ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-1" aria-label="Copy harvest command">
+                            <pre><code id="qs-step-1">okf init ./knowledge --with-gitignore</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-1" aria-label="Copy init command">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Or harvest <code>db</code> (Postgres, MySQL, BigQuery, Spanner), <code>openapi</code>, <code>proto</code> &amp; <code>web</code>.</p>
+                        <p class="step-footnote">Use <code>--template analytics</code> or run <code>okf harvest</code> for <code>git</code>, <code>db</code>, <code>openapi</code>, <code>proto</code> &amp; <code>web</code> sources.</p>
                     </article>
 
                     <article class="step-card">
                         <div class="step-badge">2</div>
                         <div class="step-header">
-                            <h3 class="step-title">Validate links &amp; trust</h3>
-                            <p class="step-desc">Catch broken links, missing metadata, and stale concepts.</p>
+                            <h3 class="step-title">Validate &amp; preview</h3>
+                            <p class="step-desc">Check links and trust tiers, then launch a live-reloading portal.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-2">okf lint ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-2" aria-label="Copy lint command">
+                            <pre><code id="qs-step-2">okf lint ./knowledge
+okf doc serve --bundle ./knowledge</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-2" aria-label="Copy lint and preview commands">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Checks OKF v0.3 schemas, provenance, and relative Markdown links.</p>
+                        <p class="step-footnote">Opens interactive graph docs locally at <code>http://127.0.0.1:8080/</code>.</p>
                     </article>
 
                     <article class="step-card">
                         <div class="step-badge">3</div>
                         <div class="step-header">
-                            <h3 class="step-title">Give it to AI agents</h3>
-                            <p class="step-desc">Install the workspace skill and start the local MCP server.</p>
+                            <h3 class="step-title">Connect AI agents</h3>
+                            <p class="step-desc">Install the workspace skill and register MCP in one command.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-3">okf skill install &amp;&amp; okf mcp --bundle ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-3" aria-label="Copy skill and MCP commands">
+                            <pre><code id="qs-step-3">okf agent setup --agent auto --bundle ./knowledge</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-3" aria-label="Copy agent setup command">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Works out of the box with Claude Code, Cursor, and Antigravity.</p>
+                        <p class="step-footnote">Supports Claude Code, Claude Desktop, Cursor, and Antigravity (<code>--dry-run</code> available).</p>
                     </article>
                 </div>
             </div>
@@ -385,7 +392,7 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                 <div class="integration-card">
                     <div class="integration-tabs" role="tablist" aria-label="Integration Configuration Tabs">
                         <button class="integration-tab active" type="button" role="tab" aria-selected="true" aria-controls="integration-panel" id="int-tab-mcp" data-integration="mcp">
-                            MCP Client (mcp.json)
+                            Agent &amp; MCP Setup
                         </button>
                         <button class="integration-tab" type="button" role="tab" aria-selected="false" aria-controls="integration-panel" id="int-tab-skill" data-integration="skill">
                             Agent Skills
@@ -401,23 +408,23 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                     <div class="integration-body" id="integration-panel" role="tabpanel" aria-labelledby="int-tab-mcp">
                         <div class="integration-meta">
                             <p class="integration-desc" id="integration-desc">
-                                Add OKF to Claude Desktop, Cursor, or Antigravity to expose <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code>, <code>assemble_context</code>, <code>export_agent_skill</code>, and <code>ask_knowledge_base</code>.
+                                Automatically install workspace skills and register the local OKF MCP server for Claude Code, Claude Desktop, Cursor, or Antigravity.
                             </p>
                         </div>
                         <div class="code-block-container integration-code-box">
-                            <pre><code id="integration-code">{
-  "mcpServers": {
-    "okf-knowledge": {
-      "command": "okf",
-      "args": ["mcp", "--bundle", "./knowledge"]
-    }
-  }
-}</code></pre>
+                            <pre><code id="integration-code"># Install skills and register MCP for Claude Code and Cursor
+okf agent setup --agent claude,cursor --bundle ./knowledge
+
+# Preview changes safely without modifying any files
+okf agent setup --agent auto --bundle ./knowledge --dry-run</code></pre>
                             <button class="btn-copy" type="button" data-copy-target="integration-code" aria-label="Copy integration snippet">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                                 <span class="copy-text">Copy</span>
                             </button>
                         </div>
+                        <p class="integration-note" id="integration-note">
+                            Need manual configuration for a custom MCP client? Add an <code>mcpServers</code> entry for <code>"okf-knowledge"</code> with <code>"command": "okf"</code> and <code>"args": ["mcp", "--bundle", "./knowledge"]</code> to your <code>mcp.json</code>.
+                        </p>
                     </div>
                 </div>
             </div>
