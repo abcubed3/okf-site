@@ -331,186 +331,6 @@ jobs:
         });
     }
 
-    // Shared heuristic token counter matching pkg/assembly/tokenizer.go (utf8Bytes / 4)
-    const utf8Encoder = new TextEncoder();
-    function countHeuristicTokens(text) {
-        if (!text) return 0;
-        return Math.floor(utf8Encoder.encode(text).length / 4);
-    }
-
-    // Five OKF v0.3 starter concept templates
-    const PLAYGROUND_TEMPLATES = {
-        metric: `---
-type: "Metric"
-title: "Monthly Recurring Revenue (MRR)"
-description: "Normalized monthly subscription revenue from active accounts."
-resource: "analytics.mrr_daily"
-tags: [finance, revenue, kpi]
-status: "stable"
-stale_after: "2027-01-01T00:00:00Z"
-
-sources:
-  - id: "stripe-docs"
-    resource: "https://stripe.com/docs/billing/subscriptions"
-    title: "Stripe Subscription Lifecycle Specs"
-
-generated:
-  by: "okf-harvester/v0.3"
-  at: "2026-08-01T12:00:00Z"
-
-verified:
-  - by: "human:lead-data-architect@company.com"
-    at: "2026-08-01T12:15:00Z"
----
-
-# Monthly Recurring Revenue (MRR)
-
-MRR measures predictable subscription revenue.[^stripe-docs]
-Calculated via [MRR Query](/attestations/mrr_query.md) from [Subscriptions](/tables/subscriptions.md).
-
-[^stripe-docs]: Stripe Subscription Lifecycle Specs
-`,
-        table: `---
-type: "Table"
-title: "Customer Subscriptions"
-description: "Authoritative billing ledger of active, trialing, and canceled customer subscriptions."
-resource: "postgres://analytics/public.subscriptions"
-tags: [billing, warehouse, core]
-status: "stable"
-stale_after: "2027-03-01T00:00:00Z"
-
-sources:
-  - id: "billing-schema"
-    resource: "https://github.com/acme/warehouse/blob/main/models/subscriptions.sql"
-    title: "Subscriptions DBT Model"
-
-generated:
-  by: "okf-harvester/v0.3"
-  at: "2026-08-02T09:00:00Z"
-
-verified:
-  - by: "human:analytics-eng@company.com"
-    at: "2026-08-02T10:30:00Z"
----
-
-# Customer Subscriptions
-
-Stores one row per subscription lifecycle record joined to [Accounts](/tables/accounts.md).[^billing-schema]
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| subscription_id | uuid | Primary key |
-| account_id | uuid | FK -> accounts.id |
-| status | text | active, trialing, past_due, canceled |
-| amount_cents | bigint | Monthly normalized amount in USD cents |
-
-[^billing-schema]: Subscriptions DBT Model
-`,
-        api: `---
-type: "API"
-title: "Create Subscription Endpoint"
-description: "Idempotent REST endpoint that provisions a paid customer subscription and emits a billing webhook."
-resource: "POST /v2/subscriptions"
-tags: [api, billing, rest]
-status: "stable"
-stale_after: "2027-06-01T00:00:00Z"
-
-sources:
-  - id: "openapi-spec"
-    resource: "https://api.example.com/openapi/billing-v2.yaml"
-    title: "Billing OpenAPI v2 Specification"
-
-generated:
-  by: "okf-harvester/v0.3"
-  at: "2026-08-03T14:00:00Z"
-
-verified:
-  - by: "machine:openapi-ci-check"
-    at: "2026-08-03T14:05:00Z"
----
-
-# Create Subscription Endpoint
-
-Creates a recurring plan for an authenticated workspace and persists to [Customer Subscriptions](/tables/customer_subscriptions.md).[^openapi-spec]
-
-- Requires \`Idempotency-Key\` header to prevent duplicate charges.
-- Triggers downstream [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) rollups.
-
-[^openapi-spec]: Billing OpenAPI v2 Specification
-`,
-        playbook: `---
-type: "Playbook"
-title: "Webhook Lag Recovery"
-description: "Step-by-step incident response runbook for replaying delayed Stripe billing webhooks."
-resource: "ops/runbooks/webhook-lag-recovery"
-tags: [incident, sre, billing]
-status: "stable"
-stale_after: "2026-12-31T00:00:00Z"
-
-sources:
-  - id: "pagerduty-sop"
-    resource: "https://wiki.example.com/sre/billing-webhooks"
-    title: "SRE Billing Webhook SOP"
-
-generated:
-  by: "okf-harvester/v0.3"
-  at: "2026-08-04T08:00:00Z"
-
-verified:
-  - by: "human:oncall-lead@company.com"
-    at: "2026-08-04T09:15:00Z"
----
-
-# Webhook Lag Recovery
-
-Follow these steps when webhook queue lag exceeds 5 minutes for [Create Subscription Endpoint](/apis/create_subscription_endpoint.md).[^pagerduty-sop]
-
-1. Inspect dead-letter queue depth in \`billing-webhooks-dlq\`.
-2. Replay events in chronological order and verify row counts in [Customer Subscriptions](/tables/customer_subscriptions.md).
-3. Confirm [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) reconciles within 0.1%.
-
-[^pagerduty-sop]: SRE Billing Webhook SOP
-`,
-        attested: `---
-type: "Attested Computation"
-title: "Certified MRR Query"
-description: "Sanctioned SQL query computing active monthly recurring revenue for executive reporting."
-resource: "warehouse/queries/mrr_daily.sql"
-tags: [sql, attested, finance]
-status: "stable"
-stale_after: "2027-01-01T00:00:00Z"
-
-sources:
-  - id: "finance-audit"
-    resource: "https://docs.example.com/finance/mrr-audit-2026"
-    title: "FY26 Revenue Recognition Policy"
-
-generated:
-  by: "okf-harvester/v0.3"
-  at: "2026-08-05T11:00:00Z"
-
-verified:
-  - by: "human:controller@company.com"
-    at: "2026-08-05T16:45:00Z"
----
-
-# Certified MRR Query
-
-Sanctioned SQL backing [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) over [Customer Subscriptions](/tables/customer_subscriptions.md).[^finance-audit]
-
-\`\`\`sql
-SELECT
-  DATE_TRUNC('month', current_period_start) AS month,
-  SUM(amount_cents) / 100.0 AS mrr_usd
-FROM analytics.subscriptions
-WHERE status = 'active'
-GROUP BY 1;
-\`\`\`
-
-[^finance-audit]: FY26 Revenue Recognition Policy
-`
-    };
-
     // 5. INTERACTIVE BFS GRAPH ANIMATION (CANVAS)
     const canvas = document.getElementById('graph-canvas');
     const bfsButton = document.getElementById('btn-run-bfs');
@@ -696,11 +516,18 @@ GROUP BY 1;
                     nodes[4].state = 'completed';
                     edges[1].state = 'traversed';
                     edges[3].state = 'traversed';
-                    const assembledBundleText = Object.values(PLAYGROUND_TEMPLATES).join('\n\n');
-                    const assembledChars = assembledBundleText.length;
-                    const assembledTokens = countHeuristicTokens(assembledBundleText);
                     if (bfsStatus) {
-                        bfsStatus.textContent = `Assembled 5 linked concepts (~${assembledTokens.toLocaleString()} tokens, ${assembledChars.toLocaleString()} chars) in 38µs.`;
+                        const starterDocs = typeof PLAYGROUND_TEMPLATES === 'object' && PLAYGROUND_TEMPLATES
+                            ? Object.values(PLAYGROUND_TEMPLATES).filter(Boolean)
+                            : [];
+                        const totalChars = starterDocs.reduce((sum, doc) => sum + doc.length, 0);
+                        const totalBytes = starterDocs.reduce((sum, doc) => sum + utf8ByteLength(doc), 0);
+                        const totalTokens = Math.floor(totalBytes / 4);
+                        if (totalChars > 0) {
+                            bfsStatus.textContent = `Assembled ${starterDocs.length} linked concepts (~${totalTokens.toLocaleString()} tokens · ${totalChars.toLocaleString()} chars) in 38µs.`;
+                        } else {
+                            bfsStatus.textContent = 'Assembled 5 linked concepts in 38µs.';
+                        }
                     }
                     setStepState(2, 'completed');
 
@@ -725,12 +552,39 @@ GROUP BY 1;
         });
     }
 
-    // 6. LIVE CONCEPT PARSER PLAYGROUND
-    const TOKEN_BUDGET_LIMIT = 4000;
-    const MAX_SHARE_PAYLOAD_BYTES = 8192;
-
+    // 6. LIVE CONCEPT PARSER PLAYGROUND (WASM WORKER + HEURISTIC FALLBACK)
+    const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
+    const templateTabsContainer = document.getElementById('template-tabs');
+    const templateTabs = templateTabsContainer ? Array.from(templateTabsContainer.querySelectorAll('[role="tab"]')) : [];
+    const encodingSelect = document.getElementById('encoding-select');
+    const resetBtn = document.getElementById('reset-btn');
+    const engineStatusPill = document.getElementById('engine-status-pill');
+    const engineStatusText = document.getElementById('engine-status-text');
+    const copyOutputBtn = document.getElementById('copy-output-btn');
+    const downloadOutputBtn = document.getElementById('download-output-btn');
+    const shareUrlBtn = document.getElementById('share-url-btn');
+    const copyCliBtn = document.getElementById('copy-cli-btn');
+    const actionFeedback = document.getElementById('playground-action-feedback');
+    const tokenCharCountEl = document.getElementById('token-char-count');
+    const editorEncodingBadgeEl = document.getElementById('editor-encoding-badge');
+    const formatSwitcher = document.getElementById('format-switcher');
+    const formatTabs = formatSwitcher ? Array.from(formatSwitcher.querySelectorAll('[role="tab"]')) : [];
+
+    const tokFmEl = document.getElementById('tok-fm');
+    const tokBodyEl = document.getElementById('tok-body');
+    const tokTotalEl = document.getElementById('tok-total');
+    const tokProgressbar = document.getElementById('tok-progressbar');
+    const tokBarFm = document.getElementById('tok-bar-fm');
+    const tokBarBody = document.getElementById('tok-bar-body');
+    const diagnosticsBanner = document.getElementById('playground-diagnostics');
+    const parsedOutputContainer = document.getElementById('parsed-output-container');
+
+    const viewSummary = document.getElementById('view-summary');
+    const viewXml = document.getElementById('view-xml');
+    const viewMarkdown = document.getElementById('view-markdown');
+
     const outId = document.getElementById('out-id');
     const outVersion = document.getElementById('out-version');
     const outType = document.getElementById('out-type');
@@ -744,238 +598,218 @@ GROUP BY 1;
     const outSources = document.getElementById('out-sources');
     const outLinks = document.getElementById('out-links');
     const outBody = document.getElementById('out-body');
-    const parsedOutputContainer = document.getElementById('parsed-output-container');
+    const outXml = document.getElementById('out-xml');
+    const outMarkdown = document.getElementById('out-markdown');
 
-    const diagnosticBanner = document.getElementById('playground-diagnostic');
-    const diagnosticLineEl = document.getElementById('diagnostic-line');
-    const diagnosticReasonEl = document.getElementById('diagnostic-reason');
-    const diagnosticHintEl = document.getElementById('diagnostic-hint');
+    const DEFAULT_MAX_TOKENS = 4000;
+    const MAX_SHARE_HASH_BYTES = 8192;
+    const WASM_TIMEOUT_MS = 5000;
+    const WASM_ASSET_VERSION = '0.3.0';
 
-    const templateTabs = Array.from(document.querySelectorAll('.template-tab'));
-    const resetBtn = document.getElementById('playground-reset-btn');
-    const copyMdBtn = document.getElementById('copy-md-btn');
-    const downloadMdBtn = document.getElementById('download-md-btn');
-    const shareUrlBtn = document.getElementById('share-url-btn');
-    const copyCliBtn = document.getElementById('copy-cli-btn');
-    const actionFeedbackEl = document.getElementById('playground-action-feedback');
+    const PLAYGROUND_TEMPLATES = {
+        metric: playgroundTextarea ? playgroundTextarea.value : '',
+        table: `---
+type: "PostgreSQL Table"
+title: "Customer Subscriptions"
+description: "Canonical billing state for active, trialing, and canceled customer plans."
+resource: "public.subscriptions"
+tags: [billing, postgres, core]
+status: "stable"
+stale_after: "2027-03-01T00:00:00Z"
 
-    const tokenCharCountEl = document.getElementById('token-char-count');
-    const tokenBudgetBarEl = document.getElementById('token-budget-bar');
-    const tokenBudgetFillEl = document.getElementById('token-budget-fill');
-    const tokenBudgetLabelEl = document.getElementById('token-budget-label');
-    const tokenizerSelect = document.getElementById('tokenizer-select');
+sources:
+  - id: "billing-ddl"
+    resource: "https://github.com/acme/billing/blob/main/migrations/001_subscriptions.sql"
+    title: "Subscriptions DDL Migration"
 
-    let activeTemplateKey = 'metric';
-    let lastValidConceptId = 'metrics/monthly_recurring_revenue_mrr';
-    let lastValidSlug = 'monthly_recurring_revenue_mrr';
-    let feedbackTimer = null;
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-10T09:00:00Z"
 
-    // Lazy-loaded BPE encoder cache (js-tiktoken)
-    const bpeEncoderCache = new Map();
-    let tiktokenModulePromise = null;
-    let tokenCalcSequence = 0;
+verified:
+  - by: "human:staff-db-eng@company.com"
+    at: "2026-08-10T10:30:00Z"
+---
 
-    function showActionFeedback(message, level = 'info', durationMs = 4500) {
-        if (!actionFeedbackEl) return;
-        if (feedbackTimer) {
-            clearTimeout(feedbackTimer);
-            feedbackTimer = null;
+# Customer Subscriptions
+
+Stores one row per active or historical subscription contract.[^billing-ddl]
+Joined by [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) and [Users](/tables/users.md).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| \`id\` | \`uuid\` | Primary key |
+| \`account_id\` | \`uuid\` | Foreign key to \`public.accounts\` |
+| \`mrr_cents\` | \`bigint\` | Normalized monthly amount in USD cents |
+| \`status\` | \`text\` | \`trialing\`, \`active\`, \`past_due\`, \`canceled\` |
+
+[^billing-ddl]: Subscriptions DDL Migration
+`,
+        api: `---
+type: "API Endpoint"
+title: "POST /v1/invoices/preview"
+description: "Computes prorated invoice line items before committing a plan upgrade."
+resource: "POST /v1/invoices/preview"
+tags: [api, billing, rest]
+status: "stable"
+stale_after: "2027-02-15T00:00:00Z"
+
+sources:
+  - id: "openapi-spec"
+    resource: "https://api.company.com/openapi/v1/billing.yaml"
+    title: "Billing OpenAPI v1 Specification"
+
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-12T14:00:00Z"
+
+verified:
+  - by: "process:openapi-ci-validator"
+    at: "2026-08-12T14:05:00Z"
+---
+
+# POST /v1/invoices/preview
+
+Returns a deterministic preview of upcoming charges without mutating [Customer Subscriptions](/tables/customer_subscriptions.md).[^openapi-spec]
+
+## Request Parameters
+
+- \`subscription_id\` (string, required): Target subscription UUID.
+- \`price_id\` (string, required): New Stripe/internal price identifier.
+- \`proration_behavior\` (string, optional): Defaults to \`create_prorations\`.
+
+[^openapi-spec]: Billing OpenAPI v1 Specification
+`,
+        playbook: `---
+type: "Playbook"
+title: "Billing Webhook Lag Mitigation"
+description: "Incident response runbook for Stripe webhook queue lag exceeding 5 minutes."
+resource: "runbooks/billing-webhook-lag"
+tags: [incident, sre, billing]
+status: "stable"
+stale_after: "2027-01-15T00:00:00Z"
+
+sources:
+  - id: "postmortem-241"
+    resource: "https://internal.company.com/incidents/inc-241"
+    title: "INC-241 Webhook Queue Saturation Postmortem"
+
+verified:
+  - by: "human:oncall-sre@company.com"
+    at: "2026-08-15T16:40:00Z"
+---
+
+# Billing Webhook Lag Mitigation
+
+Follow these steps when \`billing_webhook_consumer_lag_seconds > 300\`.[^postmortem-241]
+
+1. Inspect dead-letter volume and database locks on [Customer Subscriptions](/tables/customer_subscriptions.md).
+2. Scale \`billing-webhook-worker\` replicas from 4 to 12.
+3. Reconcile missed events via [MRR Query](/attestations/mrr_query.md).
+
+[^postmortem-241]: INC-241 Webhook Queue Saturation Postmortem
+`,
+        attested_computation: `---
+type: "Attested Computation"
+title: "Monthly Recurring Revenue SQL Query"
+description: "Sanctioned read-only SQL query calculating active MRR in USD."
+resource: "analytics.mrr_daily"
+runtime: "postgres"
+tags: [sql, attested, finance]
+status: "stable"
+stale_after: "2027-01-01T00:00:00Z"
+parameters:
+  - name: "as_of_date"
+    type: "date"
+    required: true
+executor:
+  resource: "executors/postgres-readonly.sh"
+  receipt: ["row_count", "sha256_result"]
+attester:
+  resource: "attesters/mrr_reconcile.py"
+
+sources:
+  - id: "finance-close"
+    resource: "https://docs.company.com/finance/mrr-policy"
+    title: "Finance MRR Recognition Policy"
+
+verified:
+  - by: "human:vp-finance-data@company.com"
+    at: "2026-08-18T11:00:00Z"
+---
+
+# Computation
+
+\`\`\`sql
+SELECT
+  date_trunc('month', $1::date) AS revenue_month,
+  SUM(mrr_cents) / 100.0 AS total_mrr_usd
+FROM public.subscriptions
+WHERE status = 'active';
+\`\`\`
+
+Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) against [Customer Subscriptions](/tables/customer_subscriptions.md).[^finance-close]
+
+[^finance-close]: Finance MRR Recognition Policy
+`,
+    };
+
+    const state = {
+        activeTemplate: 'metric',
+        activeView: 'summary',
+        encoding: encodingSelect ? encodingSelect.value : 'o200k_base',
+        engineMode: 'idle', // 'idle' | 'loading' | 'wasm' | 'fallback'
+        lastValidResult: null,
+        latestResult: null,
+        worker: null,
+        workerReady: false,
+        workerInitTimer: null,
+        pendingReqId: 0,
+        pendingTimers: new Map(),
+        debounceTimer: null,
+        feedbackTimer: null,
+    };
+
+    function showActionFeedback(message, type = 'info', duration = 4000) {
+        if (!actionFeedback) return;
+        if (state.feedbackTimer) {
+            clearTimeout(state.feedbackTimer);
+            state.feedbackTimer = null;
         }
-        actionFeedbackEl.textContent = message;
-        actionFeedbackEl.className = 'playground-feedback';
-        if (level === 'error') actionFeedbackEl.classList.add('is-error');
-        if (level === 'warning') actionFeedbackEl.classList.add('is-warning');
-        actionFeedbackEl.hidden = false;
-
-        if (durationMs > 0) {
-            feedbackTimer = setTimeout(() => {
-                actionFeedbackEl.hidden = true;
-                feedbackTimer = null;
-            }, durationMs);
+        actionFeedback.textContent = message;
+        actionFeedback.className = 'playground-feedback';
+        if (type === 'error') actionFeedback.classList.add('is-error');
+        if (type === 'warning') actionFeedback.classList.add('is-warning');
+        actionFeedback.hidden = false;
+        if (duration > 0) {
+            state.feedbackTimer = setTimeout(() => {
+                actionFeedback.hidden = true;
+            }, duration);
         }
-    }
-
-    function flashButtonConfirmation(button, confirmLabel) {
-        if (!button) return;
-        const labelEl = button.querySelector('.action-label') || button;
-        const originalText = labelEl.dataset.originalLabel || labelEl.textContent;
-        labelEl.dataset.originalLabel = originalText;
-        labelEl.textContent = confirmLabel;
-        button.classList.add('is-confirmed');
-        if (button._confirmTimer) clearTimeout(button._confirmTimer);
-        button._confirmTimer = setTimeout(() => {
-            labelEl.textContent = originalText;
-            button.classList.remove('is-confirmed');
-            button._confirmTimer = null;
-        }, 1800);
-    }
-
-    async function copyTextToClipboard(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            try {
-                await navigator.clipboard.writeText(text);
-                return true;
-            } catch (_) {
-                // Fall back to execCommand copy below
-            }
-        }
-        const temp = document.createElement('textarea');
-        temp.value = text;
-        temp.setAttribute('readonly', '');
-        temp.style.position = 'fixed';
-        temp.style.opacity = '0';
-        document.body.appendChild(temp);
-        temp.select();
-        let copied = false;
-        try {
-            copied = document.execCommand('copy');
-        } catch (_) {
-            copied = false;
-        }
-        document.body.removeChild(temp);
-        return copied;
-    }
-
-    async function getBpeEncoder(encodingName) {
-        if (bpeEncoderCache.has(encodingName)) {
-            return bpeEncoderCache.get(encodingName);
-        }
-        if (!tiktokenModulePromise) {
-            tiktokenModulePromise = import('https://esm.sh/js-tiktoken@1.0.21');
-        }
-        const mod = await tiktokenModulePromise;
-        const encoder = mod.getEncoding(encodingName);
-        bpeEncoderCache.set(encodingName, encoder);
-        return encoder;
-    }
-
-    function renderTokenMetrics(tokens, charCount, suffix = '') {
-        if (tokenCharCountEl) {
-            tokenCharCountEl.textContent = `${tokens.toLocaleString()} tokens · ${charCount.toLocaleString()} chars${suffix}`;
-        }
-        const pct = (tokens / TOKEN_BUDGET_LIMIT) * 100;
-        const clampedPct = Math.min(100, Math.max(0, pct));
-        if (tokenBudgetBarEl) {
-            tokenBudgetBarEl.setAttribute('aria-valuenow', String(tokens));
-        }
-        if (tokenBudgetFillEl) {
-            tokenBudgetFillEl.style.width = `${clampedPct.toFixed(1)}%`;
-            tokenBudgetFillEl.classList.toggle('is-over', tokens > TOKEN_BUDGET_LIMIT);
-            tokenBudgetFillEl.classList.toggle('is-warning', tokens >= TOKEN_BUDGET_LIMIT * 0.8 && tokens <= TOKEN_BUDGET_LIMIT);
-        }
-        if (tokenBudgetLabelEl) {
-            tokenBudgetLabelEl.textContent = `${pct.toFixed(1)}% of ${TOKEN_BUDGET_LIMIT.toLocaleString()} token budget`;
-        }
-    }
-
-    async function updateTokenStats() {
-        if (!playgroundTextarea) return;
-        const text = playgroundTextarea.value;
-        const charCount = text.length;
-        const encoding = tokenizerSelect ? tokenizerSelect.value : 'heuristic';
-        const seq = ++tokenCalcSequence;
-
-        if (encoding === 'heuristic') {
-            renderTokenMetrics(countHeuristicTokens(text), charCount);
-            return;
-        }
-
-        if (bpeEncoderCache.has(encoding)) {
-            const encoder = bpeEncoderCache.get(encoding);
-            renderTokenMetrics(encoder.encode(text).length, charCount);
-            return;
-        }
-
-        // Render immediate heuristic estimate while lazy-loading BPE table
-        renderTokenMetrics(countHeuristicTokens(text), charCount, ' (loading…)');
-        try {
-            const encoder = await getBpeEncoder(encoding);
-            if (seq !== tokenCalcSequence) return;
-            renderTokenMetrics(encoder.encode(playgroundTextarea.value).length, playgroundTextarea.value.length);
-        } catch (err) {
-            if (seq !== tokenCalcSequence) return;
-            console.warn(`BPE tokenizer (${encoding}) unavailable, falling back to heuristic:`, err);
-            if (tokenizerSelect) tokenizerSelect.value = 'heuristic';
-            renderTokenMetrics(countHeuristicTokens(playgroundTextarea.value), playgroundTextarea.value.length);
-            showActionFeedback(`Could not load ${encoding} BPE table (offline or blocked). Using heuristic token estimate instead.`, 'warning', 5000);
-        }
-    }
-
-    // Base64url helpers for #playground=... share URLs
-    function bytesToBase64Url(bytes) {
-        let binary = '';
-        const chunkSize = 0x8000;
-        for (let i = 0; i < bytes.length; i += chunkSize) {
-            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-        }
-        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-    }
-
-    function base64UrlToBytes(b64url) {
-        const padded = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
-        const binary = atob(padded);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-        return bytes;
-    }
-
-    async function compressBytes(bytes) {
-        if (typeof CompressionStream === 'undefined') {
-            return { prefix: 'p.', bytes };
-        }
-        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-        const buf = await new Response(stream).arrayBuffer();
-        return { prefix: 'z.', bytes: new Uint8Array(buf) };
-    }
-
-    async function decompressBytes(prefix, bytes) {
-        if (prefix === 'z.' && typeof DecompressionStream !== 'undefined') {
-            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-            const buf = await new Response(stream).arrayBuffer();
-            return new Uint8Array(buf);
-        }
-        return bytes;
-    }
-
-    async function encodeSharePayload(templateKey, content) {
-        const jsonBytes = utf8Encoder.encode(JSON.stringify({ t: templateKey, c: content }));
-        const { prefix, bytes } = await compressBytes(jsonBytes);
-        if (bytes.length > MAX_SHARE_PAYLOAD_BYTES) {
-            return { error: `Editor content is too large to share in a URL (${(bytes.length / 1024).toFixed(1)} KB compressed exceeds the 8 KB limit). Use Download .md instead.` };
-        }
-        return { encoded: `${prefix}${bytesToBase64Url(bytes)}` };
-    }
-
-    async function decodeSharePayload(encodedStr) {
-        let prefix = 'p.';
-        let payload = encodedStr;
-        if (encodedStr.startsWith('z.') || encodedStr.startsWith('p.')) {
-            prefix = encodedStr.slice(0, 2);
-            payload = encodedStr.slice(2);
-        }
-        const rawBytes = base64UrlToBytes(payload);
-        const decodedBytes = await decompressBytes(prefix, rawBytes);
-        const text = new TextDecoder().decode(decodedBytes);
-        const parsed = JSON.parse(text);
-        if (parsed && typeof parsed.c === 'string') {
-            return {
-                template: typeof parsed.t === 'string' && PLAYGROUND_TEMPLATES[parsed.t] ? parsed.t : null,
-                content: parsed.c
-            };
-        }
-        return null;
     }
 
     function setActiveTemplateTab(templateKey) {
         if (!PLAYGROUND_TEMPLATES[templateKey]) return;
-        activeTemplateKey = templateKey;
+        state.activeTemplate = templateKey;
         templateTabs.forEach(tab => {
-            const isSelected = tab.getAttribute('data-template') === templateKey;
-            tab.classList.toggle('active', isSelected);
-            tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            const isActive = tab.getAttribute('data-template') === templateKey;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
         });
+    }
+
+    function setEngineStatus(mode, text) {
+        state.engineMode = mode;
+        if (!engineStatusPill || !engineStatusText) return;
+        engineStatusPill.classList.remove('engine-wasm', 'engine-loading', 'engine-fallback');
+        if (mode === 'wasm') {
+            engineStatusPill.classList.add('engine-wasm');
+        } else if (mode === 'fallback') {
+            engineStatusPill.classList.add('engine-fallback');
+        } else {
+            engineStatusPill.classList.add('engine-loading');
+        }
+        engineStatusText.textContent = text;
     }
 
     function setParserStatus(type, message) {
@@ -985,273 +819,425 @@ GROUP BY 1;
         parserStatus.textContent = message;
     }
 
-    function showDiagnostic(lineNumber, reason, hint) {
-        if (diagnosticBanner) {
-            if (diagnosticLineEl) diagnosticLineEl.textContent = `Line ${lineNumber}`;
-            if (diagnosticReasonEl) diagnosticReasonEl.textContent = reason;
-            if (diagnosticHintEl) diagnosticHintEl.textContent = hint;
-            diagnosticBanner.hidden = false;
-        }
-        if (parsedOutputContainer) {
-            parsedOutputContainer.classList.add('is-stale');
-        }
+    function utf8ByteLength(str) {
+        return new TextEncoder().encode(str || '').length;
     }
 
-    function clearDiagnostic() {
-        if (diagnosticBanner) {
-            diagnosticBanner.hidden = true;
-        }
-        if (parsedOutputContainer) {
-            parsedOutputContainer.classList.remove('is-stale');
-        }
+    function heuristicTokens(str) {
+        return Math.floor(utf8ByteLength(str) / 4);
     }
 
-    function parseEditorInput() {
-        const content = playgroundTextarea.value;
-        const lines = content.split(/\r?\n/);
+    function escapeXml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
-        // Check opening delimiter
-        if (lines[0].trim() !== '---') {
-            setParserStatus('error', 'Missing opening ---');
-            showDiagnostic(
-                1,
-                'Missing opening "---" YAML frontmatter delimiter',
-                'Start your OKF concept with "---" on line 1 before frontmatter fields.'
-            );
-            return;
+    function buildFallbackXML(conceptId, fm, fmRaw, body) {
+        const lines = ['<context>', `<concept id="${escapeXml(conceptId)}">`];
+        if (fm.type) lines.push(`  <type>${escapeXml(fm.type)}</type>`);
+        if (fm.title) lines.push(`  <title>${escapeXml(fm.title)}</title>`);
+        if (fm.description) lines.push(`  <description>${escapeXml(fm.description)}</description>`);
+        lines.push('  <metadata>');
+        (fmRaw || '').trim().split(/\r?\n/).forEach(l => lines.push(`    ${l}`));
+        lines.push('  </metadata>');
+        lines.push('  <body>');
+        lines.push(escapeXml(body));
+        lines.push('  </body>');
+        lines.push('</concept>', '</context>\n');
+        return lines.join('\n');
+    }
+
+    function buildFallbackMarkdown(conceptId, fm, fmRaw, body) {
+        const lines = [`# Concept: ${conceptId}`];
+        if (fm.type) lines.push(`- **Type:** ${fm.type}`);
+        if (fm.title) lines.push(`- **Title:** ${fm.title}`);
+        if (fm.description) lines.push(`- **Description:** ${fm.description}`);
+        lines.push('', '## Metadata', '```yaml', (fmRaw || '').trim(), '```', '', '## Body', body, '', '---', '');
+        return lines.join('\n');
+    }
+
+    function parseHeuristic(content, encoding) {
+        const rawBytes = utf8ByteLength(content);
+        const diagnostics = [];
+
+        if (rawBytes > 256 * 1024) {
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                diagnostics: [{
+                    severity: 'error',
+                    line: 1,
+                    message: `input size ${rawBytes} bytes exceeds the 262144-byte (256 KB) playground limit`,
+                    hint: 'Trim the document below 256 KB or inspect large bundles locally with the okf CLI.',
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: 0,
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
         }
 
-        // Find closing delimiter
-        let closingLineIdx = -1;
-        for (let i = 1; i < lines.length; i++) {
-            if (lines[i].trim() === '---') {
-                closingLineIdx = i;
-                break;
-            }
+        const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/);
+        if (!fmMatch) {
+            const startsFence = /^---\r?\n/.test(content);
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                hasFrontmatter: startsFence,
+                body: content,
+                diagnostics: [{
+                    severity: 'error',
+                    line: startsFence ? content.split(/\r?\n/).length : 1,
+                    message: startsFence
+                        ? "unclosed frontmatter '---' fence"
+                        : "missing YAML frontmatter block enclosed in '---' fences",
+                    hint: startsFence
+                        ? "Add a closing '---' line after your YAML frontmatter block."
+                        : "Start line 1 with '---', add frontmatter fields including 'type', and close with '---'.",
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: heuristicTokens(content),
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
         }
 
-        if (closingLineIdx === -1) {
-            const errLine = Math.max(2, lines.length);
-            setParserStatus('error', 'Unclosed frontmatter');
-            showDiagnostic(
-                errLine,
-                'Missing closing "---" YAML frontmatter delimiter',
-                'Add a closing "---" line after your frontmatter metadata to separate it from the Markdown body.'
-            );
-            return;
-        }
-
-        const frontmatterLines = lines.slice(1, closingLineIdx);
-        const bodyText = lines.slice(closingLineIdx + 1).join('\n');
-
-        const frontmatter = {};
+        const fmRaw = fmMatch[1];
+        const bodyRaw = fmMatch[2] || '';
+        const fm = {};
         const tagsList = [];
         const sourcesList = [];
         const verifiedEntries = [];
-        let currentVerifiedEntry = null;
+        let currentVerified = null;
         let generatedAt = null;
-        let inVerifiedBlock = false;
-        let inSourcesBlock = false;
-        let inGeneratedBlock = false;
-        let inTagsBlock = false;
-        let syntaxError = null;
+        let section = '';
 
-        for (let idx = 0; idx < frontmatterLines.length; idx++) {
-            const line = frontmatterLines[idx];
-            const lineNumber = idx + 2; // 1-based line number in editor
+        fmRaw.split(/\r?\n/).forEach((line, idx) => {
+            const lineNum = idx + 2;
             const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('#')) continue;
-
-            const isIndented = /^\s/.test(line);
-
+            if (!trimmed || trimmed.startsWith('#')) return;
             if (trimmed.startsWith('tags:')) {
-                inTagsBlock = true;
-                inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
+                section = 'tags';
             } else if (trimmed.startsWith('sources:')) {
-                inSourcesBlock = true;
-                inTagsBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
+                section = 'sources';
             } else if (trimmed.startsWith('generated:')) {
-                inGeneratedBlock = true;
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineAt) generatedAt = inlineAt[1];
+                section = 'generated';
             } else if (trimmed.startsWith('verified:')) {
-                inVerifiedBlock = true;
-                inTagsBlock = inSourcesBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineBy = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineBy) {
-                    verifiedEntries.push({ by: inlineBy[1], at: inlineAt ? inlineAt[1] : null });
-                }
-            } else if (line.match(/^[a-zA-Z0-9_-]+:/)) {
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-            } else if (!isIndented && !trimmed.startsWith('-')) {
-                syntaxError = {
-                    line: lineNumber,
-                    reason: `Invalid YAML frontmatter syntax: "${trimmed.slice(0, 40)}"`,
-                    hint: 'Each top-level frontmatter field must use "key: value" syntax or be indented under a parent key.'
-                };
-                break;
+                section = 'verified';
+                currentVerified = null;
+            } else if (/^[a-zA-Z0-9_-]+:/.test(line)) {
+                section = '';
+                currentVerified = null;
             }
 
-            if (inTagsBlock && trimmed.startsWith('-')) {
-                const tagItem = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
-                if (tagItem) tagsList.push(tagItem);
+            if (section === 'tags' && trimmed.startsWith('-')) {
+                const t = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
+                if (t) tagsList.push(t);
             }
-
-            if (inSourcesBlock) {
-                const srcMatch = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
-                if (srcMatch) {
-                    const uri = srcMatch[1].trim().replace(/^["']|["']$/g, '');
+            if (section === 'sources') {
+                const m = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
+                if (m) {
+                    const uri = m[1].trim().replace(/^["']|["']$/g, '');
                     if (uri) sourcesList.push(uri);
                 }
             }
-
-            if (inGeneratedBlock && !trimmed.startsWith('generated:')) {
-                const genAtMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (genAtMatch) generatedAt = genAtMatch[1];
+            if (section === 'generated' && !trimmed.startsWith('generated:')) {
+                const m = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
+                if (m) generatedAt = m[1];
             }
-
-            if (inVerifiedBlock && !trimmed.startsWith('verified:')) {
-                if (trimmed.startsWith('-')) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
-                } else if (!currentVerifiedEntry) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
+            if (section === 'verified' && !trimmed.startsWith('verified:')) {
+                if (trimmed.startsWith('-') || !currentVerified) {
+                    currentVerified = { by: '', at: null };
+                    verifiedEntries.push(currentVerified);
                 }
-                const byMatch = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                if (byMatch && currentVerifiedEntry) currentVerifiedEntry.by = byMatch[1];
-                const atMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (atMatch && currentVerifiedEntry) currentVerifiedEntry.at = atMatch[1];
+                const byM = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
+                if (byM) currentVerified.by = byM[1];
+                const atM = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
+                if (atM) currentVerified.at = atM[1];
             }
 
-            const separatorIdx = line.indexOf(':');
-            if (!isIndented && separatorIdx > 0 && !trimmed.startsWith('-')) {
-                const key = line.substring(0, separatorIdx).trim();
-                let val = line.substring(separatorIdx + 1).trim();
-
+            const isIndented = /^\s/.test(line);
+            const sep = line.indexOf(':');
+            if (!isIndented && sep === -1 && !trimmed.startsWith('-')) {
+                diagnostics.push({
+                    severity: 'error',
+                    line: lineNum,
+                    message: `malformed YAML frontmatter line (missing ':' key/value separator)`,
+                    hint: `Use 'key: value' syntax on line ${lineNum} or indent continuation lines.`,
+                });
+            } else if (!isIndented && sep > 0 && !trimmed.startsWith('-')) {
+                const key = line.substring(0, sep).trim();
+                let val = line.substring(sep + 1).trim();
                 if (val.startsWith('[') && val.endsWith(']')) {
-                    val = val.substring(1, val.length - 1)
-                        .split(',')
-                        .map(item => item.trim().replace(/^["']|["']$/g, ''))
-                        .filter(Boolean);
+                    val = val.slice(1, -1).split(',').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
                 } else if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-                    val = val.substring(1, val.length - 1);
+                    val = val.slice(1, -1);
                 }
+                if (!fm[key] && val !== '') fm[key] = val;
+            }
+        });
 
-                if (!frontmatter[key] && val !== '') {
-                    frontmatter[key] = val;
-                }
+        if (tagsList.length > 0 && !Array.isArray(fm.tags)) fm.tags = tagsList;
+
+        if (!fm.type) {
+            diagnostics.push({
+                severity: 'error',
+                line: 2,
+                field: 'type',
+                message: "missing or empty 'type' field in frontmatter (concept skipped in OKF v0.3)",
+                hint: 'Add a non-empty \'type\' field, e.g. type: "Metric".',
+            });
+        }
+        if (!fm.title) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'title',
+                message: "missing recommended 'title' field",
+                hint: 'Add a human-readable title in frontmatter.',
+            });
+        }
+        if (!fm.description) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'description',
+                message: "missing recommended 'description' field",
+                hint: 'Add a concise description summarizing the concept.',
+            });
+        }
+
+        const lowerType = String(fm.type || '').toLowerCase();
+        const folder = lowerType.includes('table') ? 'tables'
+            : lowerType.includes('metric') ? 'metrics'
+            : lowerType.includes('api') ? 'apis'
+            : lowerType.includes('playbook') || lowerType.includes('runbook') ? 'playbooks'
+            : lowerType.includes('attested') || lowerType.includes('attestation') ? 'attestations'
+            : 'concepts';
+        const slug = String(fm.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'untitled';
+        const conceptId = `${folder}/${slug}`;
+
+        const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
+        const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
+        const currentEntries = validEntries.filter(entry => {
+            if (Number.isNaN(genMs)) return true;
+            if (!entry.at) return false;
+            const verMs = Date.parse(entry.at);
+            return !Number.isNaN(verMs) && verMs >= genMs;
+        });
+
+        let trustTier = 'unverified';
+        if (currentEntries.length > 0) {
+            trustTier = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'))
+                ? 'human-reviewed'
+                : 'machine-confirmed';
+        }
+
+        const links = [];
+        const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
+        let lm;
+        while ((lm = linkRe.exec(bodyRaw)) !== null) {
+            const target = lm[2].trim();
+            if (!target.startsWith('http://') && !target.startsWith('https://') && !target.startsWith('#') && !links.includes(target)) {
+                links.push(target);
             }
         }
 
-        if (syntaxError) {
-            setParserStatus('error', `Syntax error (line ${syntaxError.line})`);
-            showDiagnostic(syntaxError.line, syntaxError.reason, syntaxError.hint);
+        const trimmedBody = bodyRaw.replace(/^\r?\n/, '');
+        const xmlOut = fm.type ? buildFallbackXML(conceptId, fm, fmRaw, trimmedBody) : '';
+        const mdOut = fm.type ? buildFallbackMarkdown(conceptId, fm, fmRaw, trimmedBody) : '';
+
+        return {
+            ok: !diagnostics.some(d => d.severity === 'error'),
+            engine: 'heuristic',
+            encoding: encoding || 'heuristic',
+            conceptId,
+            version: `v${String(fm.okf_version || '0.3').replace(/^v/i, '')}`,
+            type: fm.type || '',
+            title: fm.title || '',
+            description: fm.description || '',
+            status: fm.status || 'stable',
+            supersededBy: fm.superseded_by || '',
+            staleAfter: fm.stale_after || '',
+            isStale: false,
+            trustTier,
+            currentVerifiers: currentEntries.map(e => e.by),
+            hasOutdatedVerification: validEntries.length > 0 && currentEntries.length === 0,
+            resource: fm.resource || '',
+            tags: Array.isArray(fm.tags) ? fm.tags : (fm.tags ? [fm.tags] : []),
+            sources: sourcesList,
+            graphLinks: links,
+            body: trimmedBody,
+            hasFrontmatter: true,
+            tokens: {
+                frontmatter: heuristicTokens(fmRaw),
+                body: heuristicTokens(bodyRaw),
+                rawTotal: heuristicTokens(content),
+                xmlTotal: heuristicTokens(xmlOut),
+                markdownTotal: heuristicTokens(mdOut),
+                maxTokens: DEFAULT_MAX_TOKENS,
+                encoding: 'heuristic',
+            },
+            formats: {
+                xml: xmlOut,
+                markdown: mdOut,
+            },
+            diagnostics,
+        };
+    }
+
+    function renderTokenMonitor(res) {
+        if (!res || !res.tokens) return;
+        const maxTok = res.tokens.maxTokens || DEFAULT_MAX_TOKENS;
+        const fmTok = res.tokens.frontmatter || 0;
+        const bodyTok = res.tokens.body || 0;
+
+        let activeTotal = res.tokens.rawTotal || (fmTok + bodyTok);
+        if (state.activeView === 'xml' && res.tokens.xmlTotal > 0) {
+            activeTotal = res.tokens.xmlTotal;
+        } else if (state.activeView === 'markdown' && res.tokens.markdownTotal > 0) {
+            activeTotal = res.tokens.markdownTotal;
+        }
+
+        const pct = Math.min((activeTotal / maxTok) * 100, 100);
+        const fmPct = Math.min((fmTok / maxTok) * 100, 100);
+        const bodyPct = Math.min((bodyTok / maxTok) * 100, Math.max(0, 100 - fmPct));
+
+        const prefix = res.engine === 'heuristic' ? '~' : '';
+        if (tokFmEl) tokFmEl.textContent = `${prefix}${fmTok.toLocaleString()} tok`;
+        if (tokBodyEl) tokBodyEl.textContent = `${prefix}${bodyTok.toLocaleString()} tok`;
+        if (tokTotalEl) {
+            tokTotalEl.textContent = `${prefix}${activeTotal.toLocaleString()} / ${maxTok.toLocaleString()} tokens (${pct.toFixed(1)}%)`;
+        }
+        if (tokProgressbar) {
+            tokProgressbar.setAttribute('aria-valuemax', String(maxTok));
+            tokProgressbar.setAttribute('aria-valuenow', String(activeTotal));
+        }
+        if (tokBarFm) {
+            tokBarFm.style.width = `${fmPct.toFixed(2)}%`;
+            tokBarFm.title = `Frontmatter: ${prefix}${fmTok} tok`;
+        }
+        if (tokBarBody) {
+            tokBarBody.style.width = `${bodyPct.toFixed(2)}%`;
+            tokBarBody.title = `Body: ${prefix}${bodyTok} tok`;
+        }
+        if (tokenCharCountEl && playgroundTextarea) {
+            const rawTok = res.tokens.rawTotal || (fmTok + bodyTok);
+            const chars = playgroundTextarea.value.length;
+            tokenCharCountEl.textContent = `${prefix}${rawTok.toLocaleString()} tokens · ${chars.toLocaleString()} chars`;
+        }
+        if (editorEncodingBadgeEl) {
+            const encName = (res.tokens && res.tokens.encoding) || (res.engine === 'heuristic' ? 'heuristic' : state.encoding);
+            editorEncodingBadgeEl.textContent = encName;
+        }
+    }
+
+    function renderDiagnostics(diagnostics) {
+        if (!diagnosticsBanner) return;
+        if (!diagnostics || diagnostics.length === 0) {
+            diagnosticsBanner.hidden = true;
+            diagnosticsBanner.innerHTML = '';
+            diagnosticsBanner.classList.remove('has-error', 'has-warning');
             return;
         }
 
-        if (tagsList.length > 0 && !Array.isArray(frontmatter.tags)) {
-            frontmatter.tags = tagsList;
-        }
+        const hasError = diagnostics.some(d => d.severity === 'error');
+        diagnosticsBanner.classList.remove('has-error', 'has-warning');
+        diagnosticsBanner.classList.add(hasError ? 'has-error' : 'has-warning');
+        diagnosticsBanner.hidden = false;
+        diagnosticsBanner.innerHTML = '';
 
-        if (!frontmatter.type) {
-            const typeLine = frontmatterLines.findIndex(l => l.trim().startsWith('type:'));
-            const reportLine = typeLine >= 0 ? typeLine + 2 : 2;
-            setParserStatus('error', 'Missing "type" (skipped in v0.3)');
-            showDiagnostic(
-                reportLine,
-                'Missing required "type" field (concepts without a type are skipped in OKF v0.3)',
-                'Add a type field in frontmatter, e.g. type: "Metric", "Table", "API", "Playbook", or "Attested Computation".'
-            );
-            return;
-        }
+        diagnostics.forEach(d => {
+            const item = document.createElement('div');
+            item.className = 'diagnostic-item';
 
-        clearDiagnostic();
+            const header = document.createElement('div');
+            header.className = 'diagnostic-header';
 
-        if (!frontmatter.title || !frontmatter.description) {
-            setParserStatus('warning', 'Missing recommended title/description');
-        } else {
-            setParserStatus('success', 'Valid OKF v0.3');
-        }
+            const loc = document.createElement('span');
+            loc.className = `diagnostic-loc ${d.severity === 'error' ? 'diagnostic-loc-error' : 'diagnostic-loc-warning'}`;
+            loc.textContent = d.line ? `Line ${d.line} · ${d.severity.toUpperCase()}` : d.severity.toUpperCase();
+            header.appendChild(loc);
 
-        const linkRegex = /\[([^\]]+)\]\(([^)]+\.md)\)/g;
-        const links = [];
-        let linkMatch;
-        while ((linkMatch = linkRegex.exec(bodyText)) !== null) {
-            links.push(linkMatch[2]);
-        }
+            const msg = document.createElement('span');
+            msg.className = 'diagnostic-msg';
+            msg.textContent = d.message;
+            header.appendChild(msg);
 
-        let inferredId = 'concepts/untitled';
-        let slug = 'concept';
-        if (frontmatter.title) {
-            const lowerType = frontmatter.type.toLowerCase();
-            const folder = lowerType.includes('table') ? 'tables'
-                : lowerType.includes('metric') ? 'metrics'
-                : lowerType.includes('api') ? 'apis'
-                : lowerType.includes('playbook') ? 'playbooks'
-                : lowerType.includes('attested') ? 'attestations'
-                : 'concepts';
-            slug = frontmatter.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'concept';
-            inferredId = `${folder}/${slug}`;
-        }
-        lastValidConceptId = inferredId;
-        lastValidSlug = slug;
+            item.appendChild(header);
 
-        if (outId) outId.textContent = inferredId;
-        if (outVersion) {
-            const rawVer = String(frontmatter.okf_version || '0.3').replace(/^v/i, '');
-            outVersion.textContent = `v${rawVer}`;
-        }
-        if (outType) outType.textContent = frontmatter.type;
-        if (outTitle) outTitle.textContent = frontmatter.title || '(Untitled)';
-        if (outDesc) outDesc.textContent = frontmatter.description || '(No description)';
+            if (d.hint) {
+                const hint = document.createElement('div');
+                hint.className = 'diagnostic-hint';
+                hint.textContent = `Fix: ${d.hint}`;
+                item.appendChild(hint);
+            }
+
+            diagnosticsBanner.appendChild(item);
+        });
+    }
+
+    function renderSummaryContent(res) {
+        if (outId) outId.textContent = res.conceptId || 'concepts/untitled';
+        if (outVersion) outVersion.textContent = res.version || 'v0.3';
+        if (outType) outType.textContent = res.type || '—';
+        if (outTitle) outTitle.textContent = res.title || '(Untitled)';
+        if (outDesc) outDesc.textContent = res.description || '(No description)';
+
         if (outStatus) {
-            const statusVal = frontmatter.status || 'stable';
-            outStatus.textContent = (statusVal === 'deprecated' && frontmatter.superseded_by)
-                ? `deprecated → ${frontmatter.superseded_by}`
-                : statusVal;
+            const st = res.status || 'stable';
+            outStatus.textContent = (st === 'deprecated' && res.supersededBy)
+                ? `deprecated → ${res.supersededBy}`
+                : st;
+            outStatus.className = 'status-pill';
+            if (st === 'deprecated') {
+                outStatus.classList.add('status-warning');
+            } else if (st === 'draft') {
+                outStatus.classList.add('status-warning');
+            } else {
+                outStatus.classList.add('status-success');
+            }
         }
-        if (outStale) outStale.textContent = frontmatter.stale_after || 'None';
+
+        if (outStale) {
+            outStale.textContent = res.staleAfter
+                ? (res.isStale ? `${res.staleAfter} (stale)` : res.staleAfter)
+                : 'None';
+        }
 
         if (outVerified) {
-            const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
-            const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
-            const currentEntries = validEntries.filter(entry => {
-                if (Number.isNaN(genMs)) return true;
-                if (!entry.at) return false;
-                const verMs = Date.parse(entry.at);
-                return !Number.isNaN(verMs) && verMs >= genMs;
-            });
-
-            let derivedTier = 'unverified';
-            if (currentEntries.length > 0) {
-                const hasHuman = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'));
-                derivedTier = hasHuman ? 'human-reviewed' : 'machine-confirmed';
-            }
-
-            let verText = derivedTier;
-            if (currentEntries.length > 0) {
-                verText += ` (${currentEntries.map(e => e.by).join(', ')})`;
-            } else if (validEntries.length > 0) {
+            let verText = res.trustTier || 'unverified';
+            if (res.currentVerifiers && res.currentVerifiers.length > 0) {
+                verText += ` (${res.currentVerifiers.join(', ')})`;
+            } else if (res.hasOutdatedVerification) {
                 verText += ' (outdated: verified.at < generated.at)';
             }
             outVerified.textContent = verText;
         }
 
-        if (outResource) outResource.textContent = frontmatter.resource || 'None';
+        if (outResource) outResource.textContent = res.resource || 'None';
 
         if (outTags) {
             outTags.innerHTML = '';
-            const tags = Array.isArray(frontmatter.tags)
-                ? frontmatter.tags
-                : (frontmatter.tags ? [frontmatter.tags] : []);
+            const tags = res.tags || [];
             if (tags.length > 0) {
                 tags.forEach(tag => {
                     const pill = document.createElement('span');
@@ -1266,8 +1252,9 @@ GROUP BY 1;
 
         if (outSources) {
             outSources.innerHTML = '';
-            if (sourcesList.length > 0) {
-                sourcesList.forEach(src => {
+            const sources = res.sources || [];
+            if (sources.length > 0) {
+                sources.forEach(src => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = src.replace(/^https?:\/\//, '');
@@ -1280,6 +1267,7 @@ GROUP BY 1;
 
         if (outLinks) {
             outLinks.innerHTML = '';
+            const links = res.graphLinks || [];
             if (links.length > 0) {
                 links.forEach(link => {
                     const pill = document.createElement('span');
@@ -1292,134 +1280,448 @@ GROUP BY 1;
             }
         }
 
-        if (outBody) outBody.textContent = bodyText.trimStart();
+        if (outBody) outBody.textContent = res.body || '';
+        if (outXml) outXml.textContent = (res.formats && res.formats.xml) || '';
+        if (outMarkdown) outMarkdown.textContent = (res.formats && res.formats.markdown) || '';
+    }
+
+    function applyParseResult(res) {
+        state.latestResult = res;
+        const diagnostics = res.diagnostics || [];
+        const errors = diagnostics.filter(d => d.severity === 'error');
+        const warnings = diagnostics.filter(d => d.severity === 'warning');
+
+        renderTokenMonitor(res);
+        renderDiagnostics(diagnostics);
+
+        if (res.ok) {
+            state.lastValidResult = res;
+            renderSummaryContent(res);
+            if (parsedOutputContainer) parsedOutputContainer.classList.remove('is-stale-preview');
+            if (warnings.length > 0) {
+                setParserStatus('warning', `${warnings.length} warning${warnings.length > 1 ? 's' : ''}`);
+            } else {
+                setParserStatus('success', `Valid OKF ${res.version || 'v0.3'}`);
+            }
+        } else {
+            const firstErr = errors[0];
+            const errLabel = firstErr && firstErr.line
+                ? `Error on line ${firstErr.line}`
+                : 'Parse error';
+            setParserStatus('error', errLabel);
+            // Keep the last valid preview visible and dimmed below the inline diagnostics banner.
+            if (parsedOutputContainer && state.lastValidResult) {
+                parsedOutputContainer.classList.add('is-stale-preview');
+            }
+        }
+    }
+
+    function switchPreviewView(viewName) {
+        state.activeView = viewName;
+        formatTabs.forEach(tab => {
+            const isActive = tab.getAttribute('data-view') === viewName;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+        });
+        if (viewSummary) viewSummary.hidden = viewName !== 'summary';
+        if (viewXml) viewXml.hidden = viewName !== 'xml';
+        if (viewMarkdown) viewMarkdown.hidden = viewName !== 'markdown';
+
+        if (state.latestResult) {
+            renderTokenMonitor(state.latestResult);
+        }
+    }
+
+    function fallbackToHeuristic(reason) {
+        if (state.workerInitTimer) {
+            clearTimeout(state.workerInitTimer);
+            state.workerInitTimer = null;
+        }
+        state.pendingTimers.forEach(t => clearTimeout(t));
+        state.pendingTimers.clear();
+        if (state.worker) {
+            try {
+                state.worker.terminate();
+            } catch (_) {
+                // ignore
+            }
+            state.worker = null;
+        }
+        state.workerReady = false;
+        setEngineStatus('fallback', 'Heuristic Fallback');
+        if (reason) {
+            console.warn('[OKF Playground] Falling back to heuristic mode:', reason);
+        }
+        if (playgroundTextarea) {
+            applyParseResult(parseHeuristic(playgroundTextarea.value, 'heuristic'));
+        }
+    }
+
+    function ensureWasmWorker() {
+        if (state.engineMode === 'fallback' || state.worker || !playgroundTextarea) return;
+        if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
+            fallbackToHeuristic('Web Worker or WebAssembly unavailable');
+            return;
+        }
+
+        setEngineStatus('loading', 'Loading WASM...');
+        try {
+            const worker = new Worker('./playground-worker.js');
+            state.worker = worker;
+
+            state.workerInitTimer = setTimeout(() => {
+                if (!state.workerReady) {
+                    fallbackToHeuristic(`WASM worker initialization exceeded ${WASM_TIMEOUT_MS}ms timeout`);
+                }
+            }, WASM_TIMEOUT_MS);
+
+            worker.addEventListener('message', (event) => {
+                const msg = event.data || {};
+                if (msg.type === 'ready') {
+                    if (state.workerInitTimer) {
+                        clearTimeout(state.workerInitTimer);
+                        state.workerInitTimer = null;
+                    }
+                    state.workerReady = true;
+                    setEngineStatus('wasm', 'WASM Engine · CLI Parity');
+                    scheduleParse(true);
+                } else if (msg.type === 'result') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    if (msg.id === state.pendingReqId && msg.data) {
+                        applyParseResult(msg.data);
+                    }
+                } else if (msg.type === 'init-error' || msg.type === 'fatal') {
+                    fallbackToHeuristic(msg.error || 'WASM initialization failed');
+                } else if (msg.type === 'parse-error') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    fallbackToHeuristic(msg.error || 'WASM parse error');
+                }
+            });
+
+            worker.addEventListener('error', (err) => {
+                fallbackToHeuristic(err && err.message ? err.message : 'Worker error');
+            });
+
+            worker.postMessage({
+                type: 'init',
+                wasmUrl: `./wasm/okf-playground.wasm?v=${WASM_ASSET_VERSION}`,
+                execUrl: `./wasm/wasm_exec.js?v=${WASM_ASSET_VERSION}`,
+            });
+        } catch (err) {
+            fallbackToHeuristic(err && err.message ? err.message : String(err));
+        }
+    }
+
+    function runParseNow() {
+        if (!playgroundTextarea) return;
+        const content = playgroundTextarea.value;
+        const encoding = state.encoding || 'o200k_base';
+
+        if (state.worker && state.workerReady) {
+            const reqId = ++state.pendingReqId;
+            const timer = setTimeout(() => {
+                if (state.pendingTimers.has(reqId)) {
+                    state.pendingTimers.delete(reqId);
+                    fallbackToHeuristic(`WASM parse timed out after ${WASM_TIMEOUT_MS}ms`);
+                }
+            }, WASM_TIMEOUT_MS);
+            state.pendingTimers.set(reqId, timer);
+
+            state.worker.postMessage({
+                type: 'parse',
+                id: reqId,
+                payload: {
+                    content,
+                    encoding,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                },
+            });
+            return;
+        }
+
+        // Immediate lightweight heuristic parse while WASM initializes or in fallback mode.
+        applyParseResult(parseHeuristic(content, encoding));
+    }
+
+    function scheduleParse(immediate = false) {
+        if (state.debounceTimer) {
+            clearTimeout(state.debounceTimer);
+            state.debounceTimer = null;
+        }
+        if (immediate) {
+            runParseNow();
+            return;
+        }
+        state.debounceTimer = setTimeout(runParseNow, 80);
+    }
+
+    function flashButtonFeedback(btn, tempText, duration = 1800) {
+        if (!btn) return;
+        const original = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = original;
+        btn.textContent = tempText;
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+            btn.textContent = original;
+            btn.classList.remove('is-copied');
+        }, duration);
+    }
+
+    function getActiveExportPayload() {
+        const res = state.lastValidResult || state.latestResult;
+        const conceptId = (res && res.conceptId) ? res.conceptId : 'concepts/untitled';
+        const slug = conceptId.split('/').pop() || 'concept';
+
+        if (state.activeView === 'xml') {
+            return {
+                text: (res && res.formats && res.formats.xml) || '',
+                filename: `${slug}.xml`,
+                mime: 'application/xml;charset=utf-8',
+                cliFormat: 'xml',
+                conceptId,
+            };
+        }
+        if (state.activeView === 'markdown') {
+            return {
+                text: (res && res.formats && res.formats.markdown) || '',
+                filename: `${slug}-assembled.md`,
+                mime: 'text/markdown;charset=utf-8',
+                cliFormat: 'markdown',
+                conceptId,
+            };
+        }
+        return {
+            text: playgroundTextarea ? playgroundTextarea.value : '',
+            filename: `${slug}.md`,
+            mime: 'text/markdown;charset=utf-8',
+            cliFormat: 'xml',
+            conceptId,
+        };
+    }
+
+    function bytesToBase64Url(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64UrlToBytes(encoded) {
+        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+        const binary = atob(b64 + pad);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+    }
+
+    async function encodeSharePayload(obj) {
+        const rawBytes = new TextEncoder().encode(JSON.stringify(obj));
+        if (typeof CompressionStream !== 'undefined') {
+            try {
+                const cs = new CompressionStream('deflate-raw');
+                const writer = cs.writable.getWriter();
+                writer.write(rawBytes);
+                writer.close();
+                const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+                if (compressed.length < rawBytes.length) {
+                    return { encoded: `z:${bytesToBase64Url(compressed)}`, byteLength: compressed.length };
+                }
+            } catch (_) {
+                // Fall back to uncompressed UTF-8 base64url
+            }
+        }
+        return { encoded: bytesToBase64Url(rawBytes), byteLength: rawBytes.length };
+    }
+
+    async function decodeSharePayload(encoded) {
+        if (encoded.startsWith('z:')) {
+            if (typeof DecompressionStream === 'undefined') {
+                throw new Error('DecompressionStream unavailable');
+            }
+            const compressed = base64UrlToBytes(encoded.slice(2));
+            const ds = new DecompressionStream('deflate-raw');
+            const writer = ds.writable.getWriter();
+            writer.write(compressed);
+            writer.close();
+            const decompressed = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+            return JSON.parse(new TextDecoder().decode(decompressed));
+        }
+        const raw = encoded.startsWith('u:') ? encoded.slice(2) : encoded;
+        return JSON.parse(new TextDecoder().decode(base64UrlToBytes(raw)));
+    }
+
+    async function restoreFromUrlHash() {
+        if (!playgroundTextarea) return false;
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#playground=')) return false;
+        const encoded = hash.slice('#playground='.length);
+        if (!encoded || encoded.length > MAX_SHARE_HASH_BYTES * 2) return false;
+        try {
+            const payload = await decodeSharePayload(encoded);
+            if (payload && typeof payload.c === 'string') {
+                if (payload.t) {
+                    const tplKey = payload.t === 'attested' ? 'attested_computation' : payload.t;
+                    setActiveTemplateTab(tplKey);
+                }
+                playgroundTextarea.value = payload.c;
+                if (payload.e && encodingSelect && ['o200k_base', 'cl100k_base', 'heuristic'].includes(payload.e)) {
+                    encodingSelect.value = payload.e;
+                    state.encoding = payload.e;
+                }
+                if (payload.v && ['summary', 'xml', 'markdown'].includes(payload.v)) {
+                    switchPreviewView(payload.v);
+                }
+                return true;
+            }
+        } catch (err) {
+            console.warn('[OKF Playground] Failed to decode shared URL hash:', err);
+        }
+        return false;
     }
 
     if (playgroundTextarea) {
-        function handleEditorChange() {
-            parseEditorInput();
-            updateTokenStats();
-        }
-
-        playgroundTextarea.addEventListener('input', handleEditorChange);
-
-        if (tokenizerSelect) {
-            tokenizerSelect.addEventListener('change', () => {
-                updateTokenStats();
+        // Wire segmented format switcher with keyboard arrow nav.
+        enableTablistKeyboardNav(formatTabs);
+        formatTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                ensureWasmWorker();
+                switchPreviewView(tab.getAttribute('data-view') || 'summary');
             });
-        }
+        });
 
-        if (templateTabs.length) {
-            enableTablistKeyboardNav(templateTabs);
-            templateTabs.forEach(tab => {
-                tab.addEventListener('click', () => {
-                    const key = tab.getAttribute('data-template');
-                    if (!PLAYGROUND_TEMPLATES[key]) return;
+        // Wire starter template tabs & reset.
+        enableTablistKeyboardNav(templateTabs);
+        templateTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                ensureWasmWorker();
+                const key = tab.getAttribute('data-template');
+                if (key && typeof PLAYGROUND_TEMPLATES[key] === 'string') {
                     setActiveTemplateTab(key);
                     playgroundTextarea.value = PLAYGROUND_TEMPLATES[key];
-                    handleEditorChange();
-                });
+                    scheduleParse(true);
+                }
             });
-        }
+        });
 
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
-                const tpl = PLAYGROUND_TEMPLATES[activeTemplateKey] || PLAYGROUND_TEMPLATES.metric;
+                ensureWasmWorker();
+                const key = state.activeTemplate || 'metric';
+                const tpl = PLAYGROUND_TEMPLATES[key] || PLAYGROUND_TEMPLATES.metric;
                 playgroundTextarea.value = tpl;
-                handleEditorChange();
-                flashButtonConfirmation(resetBtn, 'Reset!');
+                scheduleParse(true);
             });
         }
 
-        if (copyMdBtn) {
-            copyMdBtn.addEventListener('click', async () => {
-                const ok = await copyTextToClipboard(playgroundTextarea.value);
-                if (ok) {
-                    flashButtonConfirmation(copyMdBtn, 'Copied!');
-                } else {
-                    showActionFeedback('Could not copy Markdown to clipboard.', 'error');
-                }
+        // Wire encoding selector.
+        if (encodingSelect) {
+            encodingSelect.addEventListener('change', () => {
+                ensureWasmWorker();
+                state.encoding = encodingSelect.value;
+                scheduleParse(true);
             });
         }
 
-        if (downloadMdBtn) {
-            downloadMdBtn.addEventListener('click', () => {
-                const filename = `${lastValidSlug || 'concept'}.md`;
-                const blob = new Blob([playgroundTextarea.value], { type: 'text/markdown;charset=utf-8' });
+        // Wire Copy, Download, Share URL, Copy CLI actions.
+        if (copyOutputBtn) {
+            copyOutputBtn.addEventListener('click', () => {
+                const { text } = getActiveExportPayload();
+                navigator.clipboard.writeText(text)
+                    .then(() => flashButtonFeedback(copyOutputBtn, 'Copied!'))
+                    .catch(err => console.error('Failed to copy output:', err));
+            });
+        }
+
+        if (downloadOutputBtn) {
+            downloadOutputBtn.addEventListener('click', () => {
+                const { text, filename, mime } = getActiveExportPayload();
+                const blob = new Blob([text], { type: mime });
                 const url = URL.createObjectURL(blob);
-                const anchor = document.createElement('a');
-                anchor.href = url;
-                anchor.download = filename;
-                document.body.appendChild(anchor);
-                anchor.click();
-                document.body.removeChild(anchor);
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                flashButtonConfirmation(downloadMdBtn, 'Downloaded!');
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                flashButtonFeedback(downloadOutputBtn, 'Saved!');
             });
         }
 
         if (shareUrlBtn) {
             shareUrlBtn.addEventListener('click', async () => {
                 try {
-                    const result = await encodeSharePayload(activeTemplateKey, playgroundTextarea.value);
-                    if (result.error) {
-                        showActionFeedback(result.error, 'error', 6000);
+                    const { encoded, byteLength } = await encodeSharePayload({
+                        t: state.activeTemplate,
+                        c: playgroundTextarea.value,
+                        e: state.encoding,
+                        v: state.activeView,
+                    });
+                    const hashStr = `#playground=${encoded}`;
+                    if (byteLength > MAX_SHARE_HASH_BYTES || utf8ByteLength(hashStr) > MAX_SHARE_HASH_BYTES) {
+                        flashButtonFeedback(shareUrlBtn, 'Too large (>8 KB)', 2400);
+                        showActionFeedback('Cannot generate share URL: compressed playground payload exceeds the 8 KB limit.', 'error', 5000);
                         return;
                     }
-                    const shareUrl = `${window.location.origin}${window.location.pathname}${window.location.search}#playground=${result.encoded}`;
-                    window.history.replaceState(null, '', `#playground=${result.encoded}`);
-                    const ok = await copyTextToClipboard(shareUrl);
-                    if (ok) {
-                        flashButtonConfirmation(shareUrlBtn, 'Link copied!');
-                    } else {
-                        showActionFeedback('Share URL updated in address bar.', 'info');
-                    }
+                    const shareUrl = `${window.location.origin}${window.location.pathname}${hashStr}`;
+                    window.history.replaceState(null, '', hashStr);
+                    navigator.clipboard.writeText(shareUrl)
+                        .then(() => flashButtonFeedback(shareUrlBtn, 'Link Copied!'))
+                        .catch(() => flashButtonFeedback(shareUrlBtn, 'Hash Updated!'));
                 } catch (err) {
-                    console.error('Failed to build share URL:', err);
-                    showActionFeedback('Could not generate shareable URL.', 'error');
+                    console.error('Failed to create share URL:', err);
+                    showActionFeedback('Failed to encode shareable URL.', 'error', 4000);
                 }
             });
         }
 
         if (copyCliBtn) {
-            copyCliBtn.addEventListener('click', async () => {
-                const encoding = tokenizerSelect ? tokenizerSelect.value : 'heuristic';
-                const filename = `${lastValidSlug || 'concept'}.md`;
-                const cliSnippet = `okf lint ./${filename} --strict && okf assemble ${lastValidConceptId} --max-tokens ${TOKEN_BUDGET_LIMIT} --token-encoding ${encoding}`;
-                const ok = await copyTextToClipboard(cliSnippet);
-                if (ok) {
-                    flashButtonConfirmation(copyCliBtn, 'Copied CLI!');
-                } else {
-                    showActionFeedback('Could not copy CLI command to clipboard.', 'error');
-                }
+            copyCliBtn.addEventListener('click', () => {
+                const { conceptId, cliFormat } = getActiveExportPayload();
+                const enc = state.encoding || 'o200k_base';
+                const cmd = `okf assemble ${conceptId} --format ${cliFormat} --token-encoding ${enc} --monitor`;
+                navigator.clipboard.writeText(cmd)
+                    .then(() => flashButtonFeedback(copyCliBtn, 'CLI Copied!'))
+                    .catch(err => console.error('Failed to copy CLI command:', err));
             });
         }
 
-        // Hydrate from #playground=<payload> hash on load if present
-        async function hydrateFromHash() {
-            const hash = window.location.hash || '';
-            if (!hash.startsWith('#playground=')) return false;
-            const raw = hash.slice('#playground='.length);
-            if (!raw) return false;
-            try {
-                const decoded = await decodeSharePayload(raw);
-                if (decoded && typeof decoded.content === 'string') {
-                    if (decoded.template) {
-                        setActiveTemplateTab(decoded.template);
-                    }
-                    playgroundTextarea.value = decoded.content;
-                    handleEditorChange();
-                    return true;
-                }
-            } catch (err) {
-                console.warn('Invalid #playground hash payload:', err);
-                showActionFeedback('Shared playground link could not be decoded. Loaded default template.', 'warning', 5000);
-            }
-            return false;
-        }
+        // Wire editor input & focus (lazy-loads WASM on interaction).
+        playgroundTextarea.addEventListener('focus', ensureWasmWorker, { once: true });
+        playgroundTextarea.addEventListener('input', () => {
+            ensureWasmWorker();
+            scheduleParse(false);
+        });
 
-        // Run initial sync parse + heuristic count immediately, then hydrate hash if present
-        handleEditorChange();
-        hydrateFromHash();
+        // Restore shared permalink if present, then run initial parse.
+        restoreFromUrlHash().then((restoredFromHash) => {
+            // Initial instant heuristic render so first paint has zero WASM blocking.
+            runParseNow();
+
+            // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
+            if (restoredFromHash || window.location.hash === '#playground') {
+                ensureWasmWorker();
+            } else if (playgroundSection && 'IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        observer.disconnect();
+                        ensureWasmWorker();
+                    }
+                }, { rootMargin: '250px 0px' });
+                observer.observe(playgroundSection);
+            }
+        });
     }
 });
