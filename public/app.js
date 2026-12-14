@@ -96,7 +96,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         shell: {
             cmd: 'curl -sSfL https://okfgo.dev/install.sh | sh',
             multiline: false,
-            hint: 'Installs a single zero-dependency binary. Windows & Linux archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
+            hint: 'Installs a SHA-256 verified, zero-dependency binary. Pre-built archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
+        },
+        docker: {
+            cmd: 'docker run --rm -v "$(pwd):/bundle:ro" ghcr.io/abcubed3/okf:latest lint /bundle',
+            multiline: false,
+            hint: 'Runs the official container image from <a href="https://ghcr.io/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub Container Registry</a> against your local bundle.'
+        },
+        windows: {
+            cmd: 'curl -sSfL https://okfgo.dev/install.sh | sh',
+            multiline: false,
+            hint: 'Run in <strong>Git Bash</strong> (or WSL) to install the SHA-256 verified <code>okf.exe</code> binary, or download the pre-built Windows archive from <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
         },
         go: {
             cmd: 'go install github.com/abcubed3/okf/cmd/okf@latest',
@@ -106,10 +116,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         agent: {
             cmd: `Install OKF in this workspace:
 1. Install the CLI via 'curl -sSfL https://okfgo.dev/install.sh | sh' (or 'go install github.com/abcubed3/okf/cmd/okf@latest').
-2. Install the workspace Agent Skill with 'okf skill install'.
-3. Verify with 'okf --help' and report the installed version and skill path.`,
+2. Configure the workspace Agent Skill and MCP server with 'okf agent setup --agent auto --bundle ./knowledge'.
+3. Verify with 'okf --help' and report the installed version and configured integrations.`,
             multiline: true,
-            hint: 'Paste this prompt into Claude Code, Cursor, or Antigravity to set up both the CLI and Agent Skill automatically.'
+            hint: 'Paste this prompt into Claude Code, Cursor, or Antigravity to install the CLI, Agent Skill, and MCP server automatically.'
         }
     };
 
@@ -257,15 +267,13 @@ Use the human-reviewed attestation query (<span class="ansi-cyan">finance@compan
     // 4. INTEGRATIONS TAB SWITCHER
     const integrationSnippets = {
         mcp: {
-            desc: 'Add OKF to Claude Desktop, Cursor, or Antigravity to expose <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code>, <code>assemble_context</code>, <code>export_agent_skill</code>, and <code>ask_knowledge_base</code>.',
-            code: `{
-  "mcpServers": {
-    "okf-knowledge": {
-      "command": "okf",
-      "args": ["mcp", "--bundle", "./knowledge"]
-    }
-  }
-}`
+            desc: 'Automatically install workspace skills and register the local OKF MCP server for Claude Code, Claude Desktop, Cursor, or Antigravity.',
+            code: `# Install skills and register MCP for Claude Code and Cursor
+okf agent setup --agent claude,cursor --bundle ./knowledge
+
+# Preview changes safely without modifying any files
+okf agent setup --agent auto --bundle ./knowledge --dry-run`,
+            note: 'Need manual configuration for a custom MCP client? Add an <code>mcpServers</code> entry for <code>"okf-knowledge"</code> with <code>"command": "okf"</code> and <code>"args": ["mcp", "--bundle", "./knowledge"]</code> to your <code>mcp.json</code>.'
         },
         skill: {
             desc: 'Install the official OKF authoring skill into your workspace, or compile your own bundle into a domain <code>SKILL.md</code>.',
@@ -305,6 +313,7 @@ jobs:
     const integrationTabs = Array.from(document.querySelectorAll('.integration-tab'));
     const integrationDescEl = document.getElementById('integration-desc');
     const integrationCodeEl = document.getElementById('integration-code');
+    const integrationNoteEl = document.getElementById('integration-note');
     const integrationPanelEl = document.getElementById('integration-panel');
 
     if (integrationTabs.length && integrationDescEl && integrationCodeEl) {
@@ -327,6 +336,15 @@ jobs:
 
                 integrationDescEl.innerHTML = item.desc;
                 integrationCodeEl.textContent = item.code;
+                if (integrationNoteEl) {
+                    if (item.note) {
+                        integrationNoteEl.innerHTML = item.note;
+                        integrationNoteEl.hidden = false;
+                    } else {
+                        integrationNoteEl.innerHTML = '';
+                        integrationNoteEl.hidden = true;
+                    }
+                }
             });
         });
     }
