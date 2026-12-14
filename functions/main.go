@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -22,9 +24,28 @@ const (
 	defaultQueueSize       = 256
 	defaultRequestTimeout  = 2 * time.Second
 	defaultShutdownTimeout = 8 * time.Second
-	maxBodyBytes           = 64 << 10 // 64 KiB
-	maxErrorBodyLogBytes   = 4 << 10  // 4 KiB
+	maxBodyBytes           = 16 << 10 // 16 KiB
+	maxErrorRespBytes      = 4 << 10  // 4 KiB
+	maxDrainBytes          = 64 << 10 // 64 KiB
 )
+
+var allowedEvents = map[string]struct{}{
+	"cli_installed":    {},
+	"assemble_run":     {},
+	"mcp_start_remote": {},
+}
+
+// TelemetryPayload matches pkg/telemetry.TelemetryPayload in abcubed3/okf.
+type TelemetryPayload struct {
+	ClientID string  `json:"client_id"`
+	Events   []Event `json:"events"`
+}
+
+// Event matches pkg/telemetry.Event in abcubed3/okf.
+type Event struct {
+	Name   string            `json:"name"`
+	Params map[string]string `json:"params,omitempty"`
+}
 
 var defaultHTTPClient = newDefaultHTTPClient()
 
@@ -42,23 +63,27 @@ func newDefaultHTTPClient() *http.Client {
 }
 
 type telemetryEvent struct {
-	measurementID string
-	apiSecret     string
-	body          []byte
+	body []byte
 }
 
 type processorConfig struct {
 	gaEndpoint     string
+	measurementID  string
+	apiSecret      string
 	workerCount    int
 	queueSize      int
 	requestTimeout time.Duration
 	client         *http.Client
+	logger         *log.Logger
 }
 
 type telemetryProcessor struct {
 	gaEndpoint     string
+	measurementID  string
+	apiSecret      string
 	requestTimeout time.Duration
 	client         *http.Client
+	logger         *log.Logger
 	queue          chan telemetryEvent
 
 	workerCtx     context.Context
@@ -85,12 +110,18 @@ func newTelemetryProcessor(cfg processorConfig) *telemetryProcessor {
 	if cfg.client == nil {
 		cfg.client = defaultHTTPClient
 	}
+	if cfg.logger == nil {
+		cfg.logger = log.Default()
+	}
 
 	workerCtx, cancelWorkers := context.WithCancel(context.Background())
 	p := &telemetryProcessor{
 		gaEndpoint:     cfg.gaEndpoint,
+		measurementID:  cfg.measurementID,
+		apiSecret:      cfg.apiSecret,
 		requestTimeout: cfg.requestTimeout,
 		client:         cfg.client,
+		logger:         cfg.logger,
 		queue:          make(chan telemetryEvent, cfg.queueSize),
 		workerCtx:      workerCtx,
 		cancelWorkers:  cancelWorkers,
@@ -112,36 +143,35 @@ func (p *telemetryProcessor) worker() {
 }
 
 func (p *telemetryProcessor) forward(event telemetryEvent) {
-	gaURL := fmt.Sprintf(
-		"%s?measurement_id=%s&api_secret=%s",
-		p.gaEndpoint,
-		url.QueryEscape(event.measurementID),
-		url.QueryEscape(event.apiSecret),
-	)
+	gaURL, err := buildGAURL(p.gaEndpoint, p.measurementID, p.apiSecret)
+	if err != nil {
+		p.logger.Printf("Failed to build GA URL: %s", sanitizeError(err, p.apiSecret))
+		return
+	}
 
 	reqCtx, cancel := context.WithTimeout(p.workerCtx, p.requestTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, gaURL, bytes.NewReader(event.body))
 	if err != nil {
-		log.Printf("Failed to create GA request: %v", err)
+		p.logger.Printf("Failed to create GA request: %s", sanitizeError(err, p.apiSecret))
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := p.client.Do(req)
 	if err != nil {
-		log.Printf("Failed to send to GA: %v", err)
+		p.logger.Printf("Failed to send to GA: %s", sanitizeError(err, p.apiSecret))
 		return
 	}
 	defer func() {
-		_, _ = io.Copy(io.Discard, resp.Body)
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxDrainBytes))
 		_ = resp.Body.Close()
 	}()
 
 	if resp.StatusCode >= 400 {
-		gaResp, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyLogBytes))
-		log.Printf("GA rejected telemetry request (Status %d): %s", resp.StatusCode, string(gaResp))
+		gaResp, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorRespBytes))
+		p.logger.Printf("GA rejected telemetry request (Status %d): %s", resp.StatusCode, string(gaResp))
 	}
 }
 
@@ -186,17 +216,14 @@ func (p *telemetryProcessor) Shutdown(ctx context.Context) error {
 	}
 }
 
-func (p *telemetryProcessor) telemetryHandler(w http.ResponseWriter, r *http.Request) {
+func (p *telemetryProcessor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	measurementID := os.Getenv("GA_MEASUREMENT_ID")
-	apiSecret := os.Getenv("GA_API_SECRET")
-
-	if measurementID == "" || apiSecret == "" {
-		log.Printf("Warning: GA_MEASUREMENT_ID or GA_API_SECRET not set. Skipping telemetry.")
+	if p.measurementID == "" || p.apiSecret == "" {
+		p.logger.Printf("Warning: GA_MEASUREMENT_ID or GA_API_SECRET not set. Skipping telemetry.")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("OK (Skipped - missing secrets)"))
 		return
@@ -206,27 +233,52 @@ func (p *telemetryProcessor) telemetryHandler(w http.ResponseWriter, r *http.Req
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	defer r.Body.Close()
 
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
+	var payload TelemetryPayload
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&payload); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
 			http.Error(w, "Request Entity Too Large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		http.Error(w, "Failed to read request body", http.StatusBadRequest)
+		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+
+	// Reject any trailing JSON tokens after the first object.
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			http.Error(w, "Request Entity Too Large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+
+	if err := validatePayload(&payload); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	forwardBody, err := json.Marshal(payload)
+	if err != nil {
+		p.logger.Printf("Failed to marshal telemetry payload: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
 	enqueued, closed := p.enqueue(telemetryEvent{
-		measurementID: measurementID,
-		apiSecret:     apiSecret,
-		body:          body,
+		body: forwardBody,
 	})
 	if !enqueued {
 		if closed {
-			log.Printf("Warning: Telemetry processor shutting down, dropping event.")
+			p.logger.Printf("Warning: Telemetry processor shutting down, dropping event.")
 		} else {
-			log.Printf("Warning: Telemetry queue full (capacity %d), dropping event.", cap(p.queue))
+			p.logger.Printf("Warning: Telemetry queue full (capacity %d), dropping event.", cap(p.queue))
 		}
 	}
 
@@ -234,14 +286,17 @@ func (p *telemetryProcessor) telemetryHandler(w http.ResponseWriter, r *http.Req
 	_, _ = w.Write([]byte("OK"))
 }
 
-func newServer(addr string, processor *telemetryProcessor) *http.Server {
+func newServer(addr string, handler http.Handler) *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/telemetry", processor.telemetryHandler)
+	mux.Handle("/api/telemetry", handler)
 
 	return &http.Server{
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 }
 
@@ -250,7 +305,7 @@ func run(ctx context.Context, addr string, processor *telemetryProcessor, shutdo
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("Listening on %s", addr)
+		processor.logger.Printf("Listening on %s", addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 			return
@@ -265,17 +320,17 @@ func run(ctx context.Context, addr string, processor *telemetryProcessor, shutdo
 		_ = processor.Shutdown(shutdownCtx)
 		return err
 	case <-ctx.Done():
-		log.Printf("Shutdown signal received, draining server and telemetry queue...")
+		processor.logger.Printf("Shutdown signal received, draining server and telemetry queue...")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 
 		var shutdownErr error
 		if err := srv.Shutdown(shutdownCtx); err != nil {
-			log.Printf("HTTP server shutdown error: %v", err)
+			processor.logger.Printf("HTTP server shutdown error: %v", err)
 			shutdownErr = err
 		}
 		if err := processor.Shutdown(shutdownCtx); err != nil {
-			log.Printf("Telemetry worker flush error: %v", err)
+			processor.logger.Printf("Telemetry worker flush error: %v", err)
 			if shutdownErr == nil {
 				shutdownErr = err
 			}
@@ -294,11 +349,61 @@ func main() {
 		log.Printf("Defaulting to port %s", port)
 	}
 
-	processor := newTelemetryProcessor(processorConfig{})
+	processor := newTelemetryProcessor(processorConfig{
+		measurementID: os.Getenv("GA_MEASUREMENT_ID"),
+		apiSecret:     os.Getenv("GA_API_SECRET"),
+	})
 	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
 	if err := run(sigCtx, ":"+port, processor, defaultShutdownTimeout); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func validatePayload(payload *TelemetryPayload) error {
+	if strings.TrimSpace(payload.ClientID) == "" {
+		return errors.New("client_id is required")
+	}
+	if len(payload.Events) == 0 {
+		return errors.New("at least one event is required")
+	}
+	for _, ev := range payload.Events {
+		if _, ok := allowedEvents[ev.Name]; !ok {
+			return errors.New("unsupported event name")
+		}
+	}
+	return nil
+}
+
+func buildGAURL(baseEndpoint, measurementID, apiSecret string) (string, error) {
+	u, err := url.Parse(baseEndpoint)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	q.Set("measurement_id", measurementID)
+	q.Set("api_secret", apiSecret)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
+func sanitizeError(err error, secret string) string {
+	if err == nil {
+		return ""
+	}
+	var msg string
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		msg = fmt.Sprintf("%s: %v", urlErr.Op, urlErr.Err)
+	} else {
+		msg = err.Error()
+	}
+	if secret != "" {
+		msg = strings.ReplaceAll(msg, secret, "[REDACTED]")
+		if escaped := url.QueryEscape(secret); escaped != "" {
+			msg = strings.ReplaceAll(msg, escaped, "[REDACTED]")
+		}
+	}
+	return msg
 }

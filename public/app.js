@@ -53,16 +53,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     const copyButtons = document.querySelectorAll('.btn-copy');
     copyButtons.forEach(button => {
         button.addEventListener('click', () => {
-            const targetId = button.getAttribute('data-copy-target');
-            let targetEl = targetId ? document.getElementById(targetId) : button.previousElementSibling;
+            const directText = button.getAttribute('data-copy-text');
+            let textToCopy = directText ? directText.trim() : '';
 
-            if (targetEl && targetEl.tagName === 'PRE') {
-                const codeEl = targetEl.querySelector('code');
-                if (codeEl) targetEl = codeEl;
+            if (!textToCopy) {
+                const targetId = button.getAttribute('data-copy-target');
+                let targetEl = targetId ? document.getElementById(targetId) : button.previousElementSibling;
+
+                if (targetEl && targetEl.tagName === 'PRE') {
+                    const codeEl = targetEl.querySelector('code');
+                    if (codeEl) targetEl = codeEl;
+                }
+                if (!targetEl) return;
+                textToCopy = targetEl.innerText.trim();
             }
-            if (!targetEl) return;
 
-            navigator.clipboard.writeText(targetEl.innerText.trim())
+            if (!textToCopy) return;
+
+            navigator.clipboard.writeText(textToCopy)
                 .then(() => {
                     const copyText = button.querySelector('.copy-text');
                     const copyIcon = button.querySelector('.copy-icon');
@@ -202,10 +210,15 @@ Use the human-reviewed attestation query (<span class="ansi-cyan">finance@compan
     };
 
     let typingTimeoutId = null;
+    const terminalCopyBtn = document.getElementById('btn-copy-terminal');
 
     function runTerminalSimulation(tabId) {
         const script = terminalScripts[tabId];
         if (!script || !terminalCommandText || !terminalOutputText) return;
+
+        if (terminalCopyBtn) {
+            terminalCopyBtn.setAttribute('data-copy-text', script.command);
+        }
 
         if (typingTimeoutId) {
             clearTimeout(typingTimeoutId);
@@ -516,7 +529,7 @@ jobs:
                     nodes[4].state = 'completed';
                     edges[1].state = 'traversed';
                     edges[3].state = 'traversed';
-                    if (bfsStatus) bfsStatus.textContent = 'Assembled 5 linked concepts (12,430 chars) in 38µs.';
+                    if (bfsStatus) bfsStatus.textContent = 'Assembled 5 linked concepts (3,108 tokens · 12,430 chars) in 38µs.';
                     setStepState(2, 'completed');
 
                     setTimeout(() => {
@@ -540,9 +553,35 @@ jobs:
         });
     }
 
-    // 6. LIVE CONCEPT PARSER PLAYGROUND
+    // 6. LIVE CONCEPT PARSER PLAYGROUND (WASM WORKER + HEURISTIC FALLBACK)
+    const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
+    const templateSelect = document.getElementById('template-select');
+    const encodingSelect = document.getElementById('encoding-select');
+    const resetBtn = document.getElementById('reset-btn');
+    const engineStatusPill = document.getElementById('engine-status-pill');
+    const engineStatusText = document.getElementById('engine-status-text');
+    const copyOutputBtn = document.getElementById('copy-output-btn');
+    const downloadOutputBtn = document.getElementById('download-output-btn');
+    const shareUrlBtn = document.getElementById('share-url-btn');
+    const copyCliBtn = document.getElementById('copy-cli-btn');
+    const formatSwitcher = document.getElementById('format-switcher');
+    const formatTabs = formatSwitcher ? Array.from(formatSwitcher.querySelectorAll('[role="tab"]')) : [];
+
+    const tokFmEl = document.getElementById('tok-fm');
+    const tokBodyEl = document.getElementById('tok-body');
+    const tokTotalEl = document.getElementById('tok-total');
+    const tokProgressbar = document.getElementById('tok-progressbar');
+    const tokBarFm = document.getElementById('tok-bar-fm');
+    const tokBarBody = document.getElementById('tok-bar-body');
+    const diagnosticsBanner = document.getElementById('playground-diagnostics');
+    const parsedOutputContainer = document.getElementById('parsed-output-container');
+
+    const viewSummary = document.getElementById('view-summary');
+    const viewXml = document.getElementById('view-xml');
+    const viewMarkdown = document.getElementById('view-markdown');
+
     const outId = document.getElementById('out-id');
     const outVersion = document.getElementById('out-version');
     const outType = document.getElementById('out-type');
@@ -556,6 +595,189 @@ jobs:
     const outSources = document.getElementById('out-sources');
     const outLinks = document.getElementById('out-links');
     const outBody = document.getElementById('out-body');
+    const outXml = document.getElementById('out-xml');
+    const outMarkdown = document.getElementById('out-markdown');
+
+    const DEFAULT_MAX_TOKENS = 4000;
+    const MAX_SHARE_HASH_BYTES = 8192;
+    const WASM_TIMEOUT_MS = 5000;
+    const WASM_ASSET_VERSION = '0.3.0';
+
+    const PLAYGROUND_TEMPLATES = {
+        metric: playgroundTextarea ? playgroundTextarea.value : '',
+        table: `---
+type: "PostgreSQL Table"
+title: "Customer Subscriptions"
+description: "Canonical billing state for active, trialing, and canceled customer plans."
+resource: "public.subscriptions"
+tags: [billing, postgres, core]
+status: "stable"
+stale_after: "2027-03-01T00:00:00Z"
+
+sources:
+  - id: "billing-ddl"
+    resource: "https://github.com/acme/billing/blob/main/migrations/001_subscriptions.sql"
+    title: "Subscriptions DDL Migration"
+
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-10T09:00:00Z"
+
+verified:
+  - by: "human:staff-db-eng@company.com"
+    at: "2026-08-10T10:30:00Z"
+---
+
+# Customer Subscriptions
+
+Stores one row per active or historical subscription contract.[^billing-ddl]
+Joined by [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) and [Users](/tables/users.md).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| \`id\` | \`uuid\` | Primary key |
+| \`account_id\` | \`uuid\` | Foreign key to \`public.accounts\` |
+| \`mrr_cents\` | \`bigint\` | Normalized monthly amount in USD cents |
+| \`status\` | \`text\` | \`trialing\`, \`active\`, \`past_due\`, \`canceled\` |
+
+[^billing-ddl]: Subscriptions DDL Migration
+`,
+        api: `---
+type: "API Endpoint"
+title: "POST /v1/invoices/preview"
+description: "Computes prorated invoice line items before committing a plan upgrade."
+resource: "POST /v1/invoices/preview"
+tags: [api, billing, rest]
+status: "stable"
+stale_after: "2027-02-15T00:00:00Z"
+
+sources:
+  - id: "openapi-spec"
+    resource: "https://api.company.com/openapi/v1/billing.yaml"
+    title: "Billing OpenAPI v1 Specification"
+
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-12T14:00:00Z"
+
+verified:
+  - by: "process:openapi-ci-validator"
+    at: "2026-08-12T14:05:00Z"
+---
+
+# POST /v1/invoices/preview
+
+Returns a deterministic preview of upcoming charges without mutating [Customer Subscriptions](/tables/customer_subscriptions.md).[^openapi-spec]
+
+## Request Parameters
+
+- \`subscription_id\` (string, required): Target subscription UUID.
+- \`price_id\` (string, required): New Stripe/internal price identifier.
+- \`proration_behavior\` (string, optional): Defaults to \`create_prorations\`.
+
+[^openapi-spec]: Billing OpenAPI v1 Specification
+`,
+        playbook: `---
+type: "Playbook"
+title: "Billing Webhook Lag Mitigation"
+description: "Incident response runbook for Stripe webhook queue lag exceeding 5 minutes."
+resource: "runbooks/billing-webhook-lag"
+tags: [incident, sre, billing]
+status: "stable"
+stale_after: "2027-01-15T00:00:00Z"
+
+sources:
+  - id: "postmortem-241"
+    resource: "https://internal.company.com/incidents/inc-241"
+    title: "INC-241 Webhook Queue Saturation Postmortem"
+
+verified:
+  - by: "human:oncall-sre@company.com"
+    at: "2026-08-15T16:40:00Z"
+---
+
+# Billing Webhook Lag Mitigation
+
+Follow these steps when \`billing_webhook_consumer_lag_seconds > 300\`.[^postmortem-241]
+
+1. Inspect dead-letter volume and database locks on [Customer Subscriptions](/tables/customer_subscriptions.md).
+2. Scale \`billing-webhook-worker\` replicas from 4 to 12.
+3. Reconcile missed events via [MRR Query](/attestations/mrr_query.md).
+
+[^postmortem-241]: INC-241 Webhook Queue Saturation Postmortem
+`,
+        attested_computation: `---
+type: "Attested Computation"
+title: "Monthly Recurring Revenue SQL Query"
+description: "Sanctioned read-only SQL query calculating active MRR in USD."
+resource: "analytics.mrr_daily"
+runtime: "postgres"
+tags: [sql, attested, finance]
+status: "stable"
+stale_after: "2027-01-01T00:00:00Z"
+parameters:
+  - name: "as_of_date"
+    type: "date"
+    required: true
+executor:
+  resource: "executors/postgres-readonly.sh"
+  receipt: ["row_count", "sha256_result"]
+attester:
+  resource: "attesters/mrr_reconcile.py"
+
+sources:
+  - id: "finance-close"
+    resource: "https://docs.company.com/finance/mrr-policy"
+    title: "Finance MRR Recognition Policy"
+
+verified:
+  - by: "human:vp-finance-data@company.com"
+    at: "2026-08-18T11:00:00Z"
+---
+
+# Computation
+
+\`\`\`sql
+SELECT
+  date_trunc('month', $1::date) AS revenue_month,
+  SUM(mrr_cents) / 100.0 AS total_mrr_usd
+FROM public.subscriptions
+WHERE status = 'active';
+\`\`\`
+
+Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) against [Customer Subscriptions](/tables/customer_subscriptions.md).[^finance-close]
+
+[^finance-close]: Finance MRR Recognition Policy
+`,
+    };
+
+    const state = {
+        activeView: 'summary',
+        encoding: encodingSelect ? encodingSelect.value : 'o200k_base',
+        engineMode: 'idle', // 'idle' | 'loading' | 'wasm' | 'fallback'
+        lastValidResult: null,
+        latestResult: null,
+        worker: null,
+        workerReady: false,
+        workerInitTimer: null,
+        pendingReqId: 0,
+        pendingTimers: new Map(),
+        debounceTimer: null,
+    };
+
+    function setEngineStatus(mode, text) {
+        state.engineMode = mode;
+        if (!engineStatusPill || !engineStatusText) return;
+        engineStatusPill.classList.remove('engine-wasm', 'engine-loading', 'engine-fallback');
+        if (mode === 'wasm') {
+            engineStatusPill.classList.add('engine-wasm');
+        } else if (mode === 'fallback') {
+            engineStatusPill.classList.add('engine-fallback');
+        } else {
+            engineStatusPill.classList.add('engine-loading');
+        }
+        engineStatusText.textContent = text;
+    }
 
     function setParserStatus(type, message) {
         if (!parserStatus) return;
@@ -564,209 +786,408 @@ jobs:
         parserStatus.textContent = message;
     }
 
-    function clearParsedUI() {
-        [outId, outVersion, outType, outTitle, outDesc, outStatus, outStale, outVerified, outResource].forEach(el => {
-            if (el) el.textContent = '—';
-        });
-        [outTags, outSources, outLinks].forEach(el => {
-            if (el) el.innerHTML = '';
-        });
+    function utf8ByteLength(str) {
+        return new TextEncoder().encode(str || '').length;
     }
 
-    function parseEditorInput() {
-        const content = playgroundTextarea.value;
-        const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/;
-        const match = content.match(frontmatterRegex);
+    function heuristicTokens(str) {
+        return Math.floor(utf8ByteLength(str) / 4);
+    }
 
-        if (!match) {
-            setParserStatus('error', 'Missing --- frontmatter ---');
-            clearParsedUI();
-            if (outBody) outBody.textContent = content;
-            return;
+    function escapeXml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function buildFallbackXML(conceptId, fm, fmRaw, body) {
+        const lines = ['<context>', `<concept id="${escapeXml(conceptId)}">`];
+        if (fm.type) lines.push(`  <type>${escapeXml(fm.type)}</type>`);
+        if (fm.title) lines.push(`  <title>${escapeXml(fm.title)}</title>`);
+        if (fm.description) lines.push(`  <description>${escapeXml(fm.description)}</description>`);
+        lines.push('  <metadata>');
+        (fmRaw || '').trim().split(/\r?\n/).forEach(l => lines.push(`    ${l}`));
+        lines.push('  </metadata>');
+        lines.push('  <body>');
+        lines.push(escapeXml(body));
+        lines.push('  </body>');
+        lines.push('</concept>', '</context>\n');
+        return lines.join('\n');
+    }
+
+    function buildFallbackMarkdown(conceptId, fm, fmRaw, body) {
+        const lines = [`# Concept: ${conceptId}`];
+        if (fm.type) lines.push(`- **Type:** ${fm.type}`);
+        if (fm.title) lines.push(`- **Title:** ${fm.title}`);
+        if (fm.description) lines.push(`- **Description:** ${fm.description}`);
+        lines.push('', '## Metadata', '```yaml', (fmRaw || '').trim(), '```', '', '## Body', body, '', '---', '');
+        return lines.join('\n');
+    }
+
+    function parseHeuristic(content, encoding) {
+        const rawBytes = utf8ByteLength(content);
+        const diagnostics = [];
+
+        if (rawBytes > 256 * 1024) {
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                diagnostics: [{
+                    severity: 'error',
+                    line: 1,
+                    message: `input size ${rawBytes} bytes exceeds the 262144-byte (256 KB) playground limit`,
+                    hint: 'Trim the document below 256 KB or inspect large bundles locally with the okf CLI.',
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: 0,
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
         }
 
-        const frontmatterText = match[1];
-        const bodyText = match[2] || '';
+        const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/);
+        if (!fmMatch) {
+            const startsFence = /^---\r?\n/.test(content);
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                hasFrontmatter: startsFence,
+                body: content,
+                diagnostics: [{
+                    severity: 'error',
+                    line: startsFence ? content.split(/\r?\n/).length : 1,
+                    message: startsFence
+                        ? "unclosed frontmatter '---' fence"
+                        : "missing YAML frontmatter block enclosed in '---' fences",
+                    hint: startsFence
+                        ? "Add a closing '---' line after your YAML frontmatter block."
+                        : "Start line 1 with '---', add frontmatter fields including 'type', and close with '---'.",
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: heuristicTokens(content),
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
+        }
 
-        const frontmatter = {};
+        const fmRaw = fmMatch[1];
+        const bodyRaw = fmMatch[2] || '';
+        const fm = {};
         const tagsList = [];
         const sourcesList = [];
         const verifiedEntries = [];
-        let currentVerifiedEntry = null;
+        let currentVerified = null;
         let generatedAt = null;
-        let inVerifiedBlock = false;
-        let inSourcesBlock = false;
-        let inGeneratedBlock = false;
-        let inTagsBlock = false;
+        let section = '';
 
-        frontmatterText.split(/\r?\n/).forEach(line => {
+        fmRaw.split(/\r?\n/).forEach((line) => {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('#')) return;
-
             if (trimmed.startsWith('tags:')) {
-                inTagsBlock = true;
-                inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
+                section = 'tags';
             } else if (trimmed.startsWith('sources:')) {
-                inSourcesBlock = true;
-                inTagsBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
+                section = 'sources';
             } else if (trimmed.startsWith('generated:')) {
-                inGeneratedBlock = true;
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineAt) generatedAt = inlineAt[1];
+                section = 'generated';
             } else if (trimmed.startsWith('verified:')) {
-                inVerifiedBlock = true;
-                inTagsBlock = inSourcesBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
-                const inlineBy = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                const inlineAt = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (inlineBy) {
-                    verifiedEntries.push({ by: inlineBy[1], at: inlineAt ? inlineAt[1] : null });
-                }
-            } else if (line.match(/^[a-zA-Z0-9_-]+:/)) {
-                inTagsBlock = inSourcesBlock = inVerifiedBlock = inGeneratedBlock = false;
-                currentVerifiedEntry = null;
+                section = 'verified';
+                currentVerified = null;
+            } else if (/^[a-zA-Z0-9_-]+:/.test(line)) {
+                section = '';
+                currentVerified = null;
             }
 
-            if (inTagsBlock && trimmed.startsWith('-')) {
-                const tagItem = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
-                if (tagItem) tagsList.push(tagItem);
+            if (section === 'tags' && trimmed.startsWith('-')) {
+                const t = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
+                if (t) tagsList.push(t);
             }
-
-            if (inSourcesBlock) {
-                const srcMatch = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
-                if (srcMatch) {
-                    const uri = srcMatch[1].trim().replace(/^["']|["']$/g, '');
+            if (section === 'sources') {
+                const m = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
+                if (m) {
+                    const uri = m[1].trim().replace(/^["']|["']$/g, '');
                     if (uri) sourcesList.push(uri);
                 }
             }
-
-            if (inGeneratedBlock && !trimmed.startsWith('generated:')) {
-                const genAtMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (genAtMatch) generatedAt = genAtMatch[1];
+            if (section === 'generated' && !trimmed.startsWith('generated:')) {
+                const m = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
+                if (m) generatedAt = m[1];
             }
-
-            if (inVerifiedBlock && !trimmed.startsWith('verified:')) {
-                if (trimmed.startsWith('-')) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
-                } else if (!currentVerifiedEntry) {
-                    currentVerifiedEntry = { by: '', at: null };
-                    verifiedEntries.push(currentVerifiedEntry);
+            if (section === 'verified' && !trimmed.startsWith('verified:')) {
+                if (trimmed.startsWith('-') || !currentVerified) {
+                    currentVerified = { by: '', at: null };
+                    verifiedEntries.push(currentVerified);
                 }
-                const byMatch = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                if (byMatch && currentVerifiedEntry) currentVerifiedEntry.by = byMatch[1];
-                const atMatch = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (atMatch && currentVerifiedEntry) currentVerifiedEntry.at = atMatch[1];
+                const byM = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
+                if (byM) currentVerified.by = byM[1];
+                const atM = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
+                if (atM) currentVerified.at = atM[1];
             }
 
             const isIndented = /^\s/.test(line);
-            const separatorIdx = line.indexOf(':');
-            if (!isIndented && separatorIdx > 0 && !trimmed.startsWith('-')) {
-                const key = line.substring(0, separatorIdx).trim();
-                let val = line.substring(separatorIdx + 1).trim();
-
+            const sep = line.indexOf(':');
+            if (!isIndented && sep > 0 && !trimmed.startsWith('-')) {
+                const key = line.substring(0, sep).trim();
+                let val = line.substring(sep + 1).trim();
                 if (val.startsWith('[') && val.endsWith(']')) {
-                    val = val.substring(1, val.length - 1)
-                        .split(',')
-                        .map(item => item.trim().replace(/^["']|["']$/g, ''))
-                        .filter(Boolean);
+                    val = val.slice(1, -1).split(',').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
                 } else if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-                    val = val.substring(1, val.length - 1);
+                    val = val.slice(1, -1);
                 }
-
-                if (!frontmatter[key] && val !== '') {
-                    frontmatter[key] = val;
-                }
+                if (!fm[key] && val !== '') fm[key] = val;
             }
         });
 
-        if (tagsList.length > 0 && !Array.isArray(frontmatter.tags)) {
-            frontmatter.tags = tagsList;
+        if (tagsList.length > 0 && !Array.isArray(fm.tags)) fm.tags = tagsList;
+
+        if (!fm.type) {
+            diagnostics.push({
+                severity: 'error',
+                line: 2,
+                field: 'type',
+                message: "missing or empty 'type' field in frontmatter (concept skipped in OKF v0.3)",
+                hint: 'Add a non-empty \'type\' field, e.g. type: "Metric".',
+            });
+        }
+        if (!fm.title) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'title',
+                message: "missing recommended 'title' field",
+                hint: 'Add a human-readable title in frontmatter.',
+            });
+        }
+        if (!fm.description) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'description',
+                message: "missing recommended 'description' field",
+                hint: 'Add a concise description summarizing the concept.',
+            });
         }
 
-        if (!frontmatter.type) {
-            setParserStatus('error', 'Missing "type" (skipped in v0.3)');
-            clearParsedUI();
-            if (outBody) outBody.textContent = bodyText;
+        const lowerType = String(fm.type || '').toLowerCase();
+        const folder = lowerType.includes('table') ? 'tables'
+            : lowerType.includes('metric') ? 'metrics'
+            : lowerType.includes('api') ? 'apis'
+            : lowerType.includes('playbook') || lowerType.includes('runbook') ? 'playbooks'
+            : lowerType.includes('attested') || lowerType.includes('attestation') ? 'attestations'
+            : 'concepts';
+        const slug = String(fm.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'untitled';
+        const conceptId = `${folder}/${slug}`;
+
+        const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
+        const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
+        const currentEntries = validEntries.filter(entry => {
+            if (Number.isNaN(genMs)) return true;
+            if (!entry.at) return false;
+            const verMs = Date.parse(entry.at);
+            return !Number.isNaN(verMs) && verMs >= genMs;
+        });
+
+        let trustTier = 'unverified';
+        if (currentEntries.length > 0) {
+            trustTier = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'))
+                ? 'human-reviewed'
+                : 'machine-confirmed';
+        }
+
+        const links = [];
+        const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
+        let lm;
+        while ((lm = linkRe.exec(bodyRaw)) !== null) {
+            const target = lm[2].trim();
+            if (!target.startsWith('http://') && !target.startsWith('https://') && !target.startsWith('#') && !links.includes(target)) {
+                links.push(target);
+            }
+        }
+
+        const trimmedBody = bodyRaw.replace(/^\r?\n/, '');
+        const xmlOut = fm.type ? buildFallbackXML(conceptId, fm, fmRaw, trimmedBody) : '';
+        const mdOut = fm.type ? buildFallbackMarkdown(conceptId, fm, fmRaw, trimmedBody) : '';
+
+        return {
+            ok: !diagnostics.some(d => d.severity === 'error'),
+            engine: 'heuristic',
+            encoding: encoding || 'heuristic',
+            conceptId,
+            version: `v${String(fm.okf_version || '0.3').replace(/^v/i, '')}`,
+            type: fm.type || '',
+            title: fm.title || '',
+            description: fm.description || '',
+            status: fm.status || 'stable',
+            supersededBy: fm.superseded_by || '',
+            staleAfter: fm.stale_after || '',
+            isStale: false,
+            trustTier,
+            currentVerifiers: currentEntries.map(e => e.by),
+            hasOutdatedVerification: validEntries.length > 0 && currentEntries.length === 0,
+            resource: fm.resource || '',
+            tags: Array.isArray(fm.tags) ? fm.tags : (fm.tags ? [fm.tags] : []),
+            sources: sourcesList,
+            graphLinks: links,
+            body: trimmedBody,
+            hasFrontmatter: true,
+            tokens: {
+                frontmatter: heuristicTokens(fmRaw),
+                body: heuristicTokens(bodyRaw),
+                rawTotal: heuristicTokens(content),
+                xmlTotal: heuristicTokens(xmlOut),
+                markdownTotal: heuristicTokens(mdOut),
+                maxTokens: DEFAULT_MAX_TOKENS,
+                encoding: 'heuristic',
+            },
+            formats: {
+                xml: xmlOut,
+                markdown: mdOut,
+            },
+            diagnostics,
+        };
+    }
+
+    function renderTokenMonitor(res) {
+        if (!res || !res.tokens) return;
+        const maxTok = res.tokens.maxTokens || DEFAULT_MAX_TOKENS;
+        const fmTok = res.tokens.frontmatter || 0;
+        const bodyTok = res.tokens.body || 0;
+
+        let activeTotal = res.tokens.rawTotal || (fmTok + bodyTok);
+        if (state.activeView === 'xml' && res.tokens.xmlTotal > 0) {
+            activeTotal = res.tokens.xmlTotal;
+        } else if (state.activeView === 'markdown' && res.tokens.markdownTotal > 0) {
+            activeTotal = res.tokens.markdownTotal;
+        }
+
+        const pct = Math.min((activeTotal / maxTok) * 100, 100);
+        const fmPct = Math.min((fmTok / maxTok) * 100, 100);
+        const bodyPct = Math.min((bodyTok / maxTok) * 100, Math.max(0, 100 - fmPct));
+
+        const prefix = res.engine === 'heuristic' ? '~' : '';
+        if (tokFmEl) tokFmEl.textContent = `${prefix}${fmTok.toLocaleString()} tok`;
+        if (tokBodyEl) tokBodyEl.textContent = `${prefix}${bodyTok.toLocaleString()} tok`;
+        if (tokTotalEl) {
+            tokTotalEl.textContent = `${prefix}${activeTotal.toLocaleString()} / ${maxTok.toLocaleString()} tokens (${pct.toFixed(1)}%)`;
+        }
+        if (tokProgressbar) {
+            tokProgressbar.setAttribute('aria-valuemax', String(maxTok));
+            tokProgressbar.setAttribute('aria-valuenow', String(activeTotal));
+        }
+        if (tokBarFm) {
+            tokBarFm.style.width = `${fmPct.toFixed(2)}%`;
+            tokBarFm.title = `Frontmatter: ${prefix}${fmTok} tok`;
+        }
+        if (tokBarBody) {
+            tokBarBody.style.width = `${bodyPct.toFixed(2)}%`;
+            tokBarBody.title = `Body: ${prefix}${bodyTok} tok`;
+        }
+    }
+
+    function renderDiagnostics(diagnostics) {
+        if (!diagnosticsBanner) return;
+        if (!diagnostics || diagnostics.length === 0) {
+            diagnosticsBanner.hidden = true;
+            diagnosticsBanner.innerHTML = '';
+            diagnosticsBanner.classList.remove('has-error', 'has-warning');
             return;
         }
 
-        if (!frontmatter.title || !frontmatter.description) {
-            setParserStatus('warning', 'Missing recommended title/description');
-        } else {
-            setParserStatus('success', 'Valid OKF v0.3');
-        }
+        const hasError = diagnostics.some(d => d.severity === 'error');
+        diagnosticsBanner.classList.remove('has-error', 'has-warning');
+        diagnosticsBanner.classList.add(hasError ? 'has-error' : 'has-warning');
+        diagnosticsBanner.hidden = false;
+        diagnosticsBanner.innerHTML = '';
 
-        const linkRegex = /\[([^\]]+)\]\(([^)]+\.md)\)/g;
-        const links = [];
-        let linkMatch;
-        while ((linkMatch = linkRegex.exec(bodyText)) !== null) {
-            links.push(linkMatch[2]);
-        }
+        diagnostics.forEach(d => {
+            const item = document.createElement('div');
+            item.className = 'diagnostic-item';
 
-        let inferredId = 'concepts/untitled';
-        if (frontmatter.title) {
-            const lowerType = frontmatter.type.toLowerCase();
-            const folder = lowerType.includes('table') ? 'tables'
-                : lowerType.includes('metric') ? 'metrics'
-                : lowerType.includes('api') ? 'apis'
-                : 'concepts';
-            const slug = frontmatter.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-            inferredId = `${folder}/${slug}`;
-        }
+            const header = document.createElement('div');
+            header.className = 'diagnostic-header';
 
-        if (outId) outId.textContent = inferredId;
-        if (outVersion) {
-            const rawVer = String(frontmatter.okf_version || '0.3').replace(/^v/i, '');
-            outVersion.textContent = `v${rawVer}`;
-        }
-        if (outType) outType.textContent = frontmatter.type;
-        if (outTitle) outTitle.textContent = frontmatter.title || '(Untitled)';
-        if (outDesc) outDesc.textContent = frontmatter.description || '(No description)';
-        if (outStatus) {
-            const statusVal = frontmatter.status || 'stable';
-            outStatus.textContent = (statusVal === 'deprecated' && frontmatter.superseded_by)
-                ? `deprecated → ${frontmatter.superseded_by}`
-                : statusVal;
-        }
-        if (outStale) outStale.textContent = frontmatter.stale_after || 'None';
+            const loc = document.createElement('span');
+            loc.className = `diagnostic-loc ${d.severity === 'error' ? 'diagnostic-loc-error' : 'diagnostic-loc-warning'}`;
+            loc.textContent = d.line ? `Line ${d.line} · ${d.severity.toUpperCase()}` : d.severity.toUpperCase();
+            header.appendChild(loc);
 
-        if (outVerified) {
-            const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
-            const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
-            const currentEntries = validEntries.filter(entry => {
-                if (Number.isNaN(genMs)) return true;
-                if (!entry.at) return false;
-                const verMs = Date.parse(entry.at);
-                return !Number.isNaN(verMs) && verMs >= genMs;
-            });
+            const msg = document.createElement('span');
+            msg.className = 'diagnostic-msg';
+            msg.textContent = d.message;
+            header.appendChild(msg);
 
-            let derivedTier = 'unverified';
-            if (currentEntries.length > 0) {
-                const hasHuman = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'));
-                derivedTier = hasHuman ? 'human-reviewed' : 'machine-confirmed';
+            item.appendChild(header);
+
+            if (d.hint) {
+                const hint = document.createElement('div');
+                hint.className = 'diagnostic-hint';
+                hint.textContent = `Fix: ${d.hint}`;
+                item.appendChild(hint);
             }
 
-            let verText = derivedTier;
-            if (currentEntries.length > 0) {
-                verText += ` (${currentEntries.map(e => e.by).join(', ')})`;
-            } else if (validEntries.length > 0) {
+            diagnosticsBanner.appendChild(item);
+        });
+    }
+
+    function renderSummaryContent(res) {
+        if (outId) outId.textContent = res.conceptId || 'concepts/untitled';
+        if (outVersion) outVersion.textContent = res.version || 'v0.3';
+        if (outType) outType.textContent = res.type || '—';
+        if (outTitle) outTitle.textContent = res.title || '(Untitled)';
+        if (outDesc) outDesc.textContent = res.description || '(No description)';
+
+        if (outStatus) {
+            const st = res.status || 'stable';
+            outStatus.textContent = (st === 'deprecated' && res.supersededBy)
+                ? `deprecated → ${res.supersededBy}`
+                : st;
+            outStatus.className = 'status-pill';
+            if (st === 'deprecated') {
+                outStatus.classList.add('status-warning');
+            } else if (st === 'draft') {
+                outStatus.classList.add('status-warning');
+            } else {
+                outStatus.classList.add('status-success');
+            }
+        }
+
+        if (outStale) {
+            outStale.textContent = res.staleAfter
+                ? (res.isStale ? `${res.staleAfter} (stale)` : res.staleAfter)
+                : 'None';
+        }
+
+        if (outVerified) {
+            let verText = res.trustTier || 'unverified';
+            if (res.currentVerifiers && res.currentVerifiers.length > 0) {
+                verText += ` (${res.currentVerifiers.join(', ')})`;
+            } else if (res.hasOutdatedVerification) {
                 verText += ' (outdated: verified.at < generated.at)';
             }
             outVerified.textContent = verText;
         }
 
-        if (outResource) outResource.textContent = frontmatter.resource || 'None';
+        if (outResource) outResource.textContent = res.resource || 'None';
 
         if (outTags) {
             outTags.innerHTML = '';
-            const tags = Array.isArray(frontmatter.tags)
-                ? frontmatter.tags
-                : (frontmatter.tags ? [frontmatter.tags] : []);
+            const tags = res.tags || [];
             if (tags.length > 0) {
                 tags.forEach(tag => {
                     const pill = document.createElement('span');
@@ -781,8 +1202,9 @@ jobs:
 
         if (outSources) {
             outSources.innerHTML = '';
-            if (sourcesList.length > 0) {
-                sourcesList.forEach(src => {
+            const sources = res.sources || [];
+            if (sources.length > 0) {
+                sources.forEach(src => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = src.replace(/^https?:\/\//, '');
@@ -795,6 +1217,7 @@ jobs:
 
         if (outLinks) {
             outLinks.innerHTML = '';
+            const links = res.graphLinks || [];
             if (links.length > 0) {
                 links.forEach(link => {
                     const pill = document.createElement('span');
@@ -807,11 +1230,771 @@ jobs:
             }
         }
 
-        if (outBody) outBody.textContent = bodyText.trimStart();
+        if (outBody) outBody.textContent = res.body || '';
+        if (outXml) outXml.textContent = (res.formats && res.formats.xml) || '';
+        if (outMarkdown) outMarkdown.textContent = (res.formats && res.formats.markdown) || '';
+    }
+
+    function applyParseResult(res) {
+        state.latestResult = res;
+        const diagnostics = res.diagnostics || [];
+        const errors = diagnostics.filter(d => d.severity === 'error');
+        const warnings = diagnostics.filter(d => d.severity === 'warning');
+
+        renderTokenMonitor(res);
+        renderDiagnostics(diagnostics);
+
+        if (res.ok) {
+            state.lastValidResult = res;
+            renderSummaryContent(res);
+            if (parsedOutputContainer) parsedOutputContainer.classList.remove('is-stale-preview');
+            if (warnings.length > 0) {
+                setParserStatus('warning', `${warnings.length} warning${warnings.length > 1 ? 's' : ''}`);
+            } else {
+                setParserStatus('success', `Valid OKF ${res.version || 'v0.3'}`);
+            }
+        } else {
+            const firstErr = errors[0];
+            const errLabel = firstErr && firstErr.line
+                ? `Error on line ${firstErr.line}`
+                : 'Parse error';
+            setParserStatus('error', errLabel);
+            // Keep the last valid preview visible and dimmed below the inline diagnostics banner.
+            if (parsedOutputContainer && state.lastValidResult) {
+                parsedOutputContainer.classList.add('is-stale-preview');
+            }
+        }
+    }
+
+    function switchPreviewView(viewName) {
+        state.activeView = viewName;
+        formatTabs.forEach(tab => {
+            const isActive = tab.getAttribute('data-view') === viewName;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+        });
+        if (viewSummary) viewSummary.hidden = viewName !== 'summary';
+        if (viewXml) viewXml.hidden = viewName !== 'xml';
+        if (viewMarkdown) viewMarkdown.hidden = viewName !== 'markdown';
+
+        if (state.latestResult) {
+            renderTokenMonitor(state.latestResult);
+        }
+    }
+
+    function fallbackToHeuristic(reason) {
+        if (state.workerInitTimer) {
+            clearTimeout(state.workerInitTimer);
+            state.workerInitTimer = null;
+        }
+        state.pendingTimers.forEach(t => clearTimeout(t));
+        state.pendingTimers.clear();
+        if (state.worker) {
+            try {
+                state.worker.terminate();
+            } catch (_) {
+                // ignore
+            }
+            state.worker = null;
+        }
+        state.workerReady = false;
+        setEngineStatus('fallback', 'Heuristic Fallback');
+        if (reason) {
+            console.warn('[OKF Playground] Falling back to heuristic mode:', reason);
+        }
+        if (playgroundTextarea) {
+            applyParseResult(parseHeuristic(playgroundTextarea.value, 'heuristic'));
+        }
+    }
+
+    function ensureWasmWorker() {
+        if (state.engineMode === 'fallback' || state.worker || !playgroundTextarea) return;
+        if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
+            fallbackToHeuristic('Web Worker or WebAssembly unavailable');
+            return;
+        }
+
+        setEngineStatus('loading', 'Loading WASM...');
+        try {
+            const worker = new Worker('./playground-worker.js');
+            state.worker = worker;
+
+            state.workerInitTimer = setTimeout(() => {
+                if (!state.workerReady) {
+                    fallbackToHeuristic(`WASM worker initialization exceeded ${WASM_TIMEOUT_MS}ms timeout`);
+                }
+            }, WASM_TIMEOUT_MS);
+
+            worker.addEventListener('message', (event) => {
+                const msg = event.data || {};
+                if (msg.type === 'ready') {
+                    if (state.workerInitTimer) {
+                        clearTimeout(state.workerInitTimer);
+                        state.workerInitTimer = null;
+                    }
+                    state.workerReady = true;
+                    setEngineStatus('wasm', 'WASM Engine · CLI Parity');
+                    scheduleParse(true);
+                } else if (msg.type === 'result') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    if (msg.id === state.pendingReqId && msg.data) {
+                        applyParseResult(msg.data);
+                    }
+                } else if (msg.type === 'init-error' || msg.type === 'fatal') {
+                    fallbackToHeuristic(msg.error || 'WASM initialization failed');
+                } else if (msg.type === 'parse-error') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    fallbackToHeuristic(msg.error || 'WASM parse error');
+                }
+            });
+
+            worker.addEventListener('error', (err) => {
+                fallbackToHeuristic(err && err.message ? err.message : 'Worker error');
+            });
+
+            worker.postMessage({
+                type: 'init',
+                wasmUrl: `./wasm/okf-playground.wasm?v=${WASM_ASSET_VERSION}`,
+                execUrl: `./wasm/wasm_exec.js?v=${WASM_ASSET_VERSION}`,
+            });
+        } catch (err) {
+            fallbackToHeuristic(err && err.message ? err.message : String(err));
+        }
+    }
+
+    function runParseNow() {
+        if (!playgroundTextarea) return;
+        const content = playgroundTextarea.value;
+        const encoding = state.encoding || 'o200k_base';
+
+        if (state.worker && state.workerReady) {
+            const reqId = ++state.pendingReqId;
+            const timer = setTimeout(() => {
+                if (state.pendingTimers.has(reqId)) {
+                    state.pendingTimers.delete(reqId);
+                    fallbackToHeuristic(`WASM parse timed out after ${WASM_TIMEOUT_MS}ms`);
+                }
+            }, WASM_TIMEOUT_MS);
+            state.pendingTimers.set(reqId, timer);
+
+            state.worker.postMessage({
+                type: 'parse',
+                id: reqId,
+                payload: {
+                    content,
+                    encoding,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                },
+            });
+            return;
+        }
+
+        // Immediate lightweight heuristic parse while WASM initializes or in fallback mode.
+        applyParseResult(parseHeuristic(content, encoding));
+    }
+
+    function scheduleParse(immediate = false) {
+        if (state.debounceTimer) {
+            clearTimeout(state.debounceTimer);
+            state.debounceTimer = null;
+        }
+        if (immediate) {
+            runParseNow();
+            return;
+        }
+        state.debounceTimer = setTimeout(runParseNow, 80);
+    }
+
+    function flashButtonFeedback(btn, tempText, duration = 1800) {
+        if (!btn) return;
+        const original = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = original;
+        btn.textContent = tempText;
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+            btn.textContent = original;
+            btn.classList.remove('is-copied');
+        }, duration);
+    }
+
+    function getActiveExportPayload() {
+        const res = state.lastValidResult || state.latestResult;
+        const conceptId = (res && res.conceptId) ? res.conceptId : 'concepts/untitled';
+        const slug = conceptId.split('/').pop() || 'concept';
+
+        if (state.activeView === 'xml') {
+            return {
+                text: (res && res.formats && res.formats.xml) || '',
+                filename: `${slug}.xml`,
+                mime: 'application/xml;charset=utf-8',
+                cliFormat: 'xml',
+                conceptId,
+            };
+        }
+        if (state.activeView === 'markdown') {
+            return {
+                text: (res && res.formats && res.formats.markdown) || '',
+                filename: `${slug}-assembled.md`,
+                mime: 'text/markdown;charset=utf-8',
+                cliFormat: 'markdown',
+                conceptId,
+            };
+        }
+        return {
+            text: playgroundTextarea ? playgroundTextarea.value : '',
+            filename: `${slug}.md`,
+            mime: 'text/markdown;charset=utf-8',
+            cliFormat: 'xml',
+            conceptId,
+        };
+    }
+
+    function encodeSharePayload(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeSharePayload(encoded) {
+        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+        const binary = atob(b64 + pad);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function restoreFromUrlHash() {
+        if (!playgroundTextarea) return false;
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#playground=')) return false;
+        const encoded = hash.slice('#playground='.length);
+        if (!encoded || encoded.length > MAX_SHARE_HASH_BYTES * 2) return false;
+        try {
+            const payload = decodeSharePayload(encoded);
+            if (payload && typeof payload.c === 'string') {
+                playgroundTextarea.value = payload.c;
+                if (payload.e && encodingSelect && ['o200k_base', 'cl100k_base', 'heuristic'].includes(payload.e)) {
+                    encodingSelect.value = payload.e;
+                    state.encoding = payload.e;
+                }
+                if (payload.v && ['summary', 'xml', 'markdown'].includes(payload.v)) {
+                    switchPreviewView(payload.v);
+                }
+                return true;
+            }
+        } catch (err) {
+            console.warn('[OKF Playground] Failed to decode shared URL hash:', err);
+        }
+        return false;
     }
 
     if (playgroundTextarea) {
-        playgroundTextarea.addEventListener('input', parseEditorInput);
-        parseEditorInput();
+        // Wire segmented format switcher with keyboard arrow nav.
+        enableTablistKeyboardNav(formatTabs);
+        formatTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                ensureWasmWorker();
+                switchPreviewView(tab.getAttribute('data-view') || 'summary');
+            });
+        });
+
+        // Wire template selector & reset.
+        if (templateSelect) {
+            templateSelect.addEventListener('change', () => {
+                ensureWasmWorker();
+                const tpl = PLAYGROUND_TEMPLATES[templateSelect.value];
+                if (typeof tpl === 'string') {
+                    playgroundTextarea.value = tpl;
+                    scheduleParse(true);
+                }
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                ensureWasmWorker();
+                const key = templateSelect ? templateSelect.value : 'metric';
+                const tpl = PLAYGROUND_TEMPLATES[key] || PLAYGROUND_TEMPLATES.metric;
+                playgroundTextarea.value = tpl;
+                scheduleParse(true);
+            });
+        }
+
+        // Wire encoding selector.
+        if (encodingSelect) {
+            encodingSelect.addEventListener('change', () => {
+                ensureWasmWorker();
+                state.encoding = encodingSelect.value;
+                scheduleParse(true);
+            });
+        }
+
+        // Wire Copy, Download, Share URL, Copy CLI actions.
+        if (copyOutputBtn) {
+            copyOutputBtn.addEventListener('click', () => {
+                const { text } = getActiveExportPayload();
+                navigator.clipboard.writeText(text)
+                    .then(() => flashButtonFeedback(copyOutputBtn, 'Copied!'))
+                    .catch(err => console.error('Failed to copy output:', err));
+            });
+        }
+
+        if (downloadOutputBtn) {
+            downloadOutputBtn.addEventListener('click', () => {
+                const { text, filename, mime } = getActiveExportPayload();
+                const blob = new Blob([text], { type: mime });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                flashButtonFeedback(downloadOutputBtn, 'Saved!');
+            });
+        }
+
+        if (shareUrlBtn) {
+            shareUrlBtn.addEventListener('click', () => {
+                const encoded = encodeSharePayload({
+                    c: playgroundTextarea.value,
+                    e: state.encoding,
+                    v: state.activeView,
+                });
+                const hashStr = `#playground=${encoded}`;
+                if (utf8ByteLength(hashStr) > MAX_SHARE_HASH_BYTES) {
+                    flashButtonFeedback(shareUrlBtn, 'Too large (>8 KB)', 2400);
+                    return;
+                }
+                const shareUrl = `${window.location.origin}${window.location.pathname}${hashStr}`;
+                window.history.replaceState(null, '', hashStr);
+                navigator.clipboard.writeText(shareUrl)
+                    .then(() => flashButtonFeedback(shareUrlBtn, 'Link Copied!'))
+                    .catch(() => flashButtonFeedback(shareUrlBtn, 'Hash Updated!'));
+            });
+        }
+
+        if (copyCliBtn) {
+            copyCliBtn.addEventListener('click', () => {
+                const { conceptId, cliFormat } = getActiveExportPayload();
+                const enc = state.encoding || 'o200k_base';
+                const cmd = `okf assemble ${conceptId} --format ${cliFormat} --token-encoding ${enc} --monitor`;
+                navigator.clipboard.writeText(cmd)
+                    .then(() => flashButtonFeedback(copyCliBtn, 'CLI Copied!'))
+                    .catch(err => console.error('Failed to copy CLI command:', err));
+            });
+        }
+
+        // Wire editor input & focus (lazy-loads WASM on interaction).
+        playgroundTextarea.addEventListener('focus', ensureWasmWorker, { once: true });
+        playgroundTextarea.addEventListener('input', () => {
+            ensureWasmWorker();
+            scheduleParse(false);
+        });
+
+        // Restore shared permalink if present.
+        const restoredFromHash = restoreFromUrlHash();
+
+        // Initial instant heuristic render so first paint has zero WASM blocking.
+        runParseNow();
+
+        // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
+        if (restoredFromHash || window.location.hash === '#playground') {
+            ensureWasmWorker();
+        } else if (playgroundSection && 'IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    observer.disconnect();
+                    ensureWasmWorker();
+                }
+            }, { rootMargin: '250px 0px' });
+            observer.observe(playgroundSection);
+        }
+    }
+
+    // 7. COMMAND-PALETTE SEARCH MODAL (Cmd+K / Ctrl+K)
+    const searchModal = document.getElementById('search-modal');
+    const searchInput = document.getElementById('search-modal-input');
+    const searchResultsEl = document.getElementById('search-results');
+    const searchClearBtn = document.getElementById('search-clear-btn');
+    const searchEscBtn = document.getElementById('search-esc-btn');
+    const searchResultCount = document.getElementById('search-result-count');
+    const openSearchBtns = [
+        document.getElementById('open-search-btn'),
+        document.getElementById('mobile-search-btn')
+    ].filter(Boolean);
+
+    // Show OS-appropriate shortcut hint
+    const isMac = /Mac|iPhone|iPod|iPad/i.test(navigator.platform || navigator.userAgent || '');
+    document.querySelectorAll('[data-search-kbd]').forEach(kbd => {
+        kbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+    });
+
+    if (searchModal && searchInput && searchResultsEl) {
+        let searchIndex = null;
+        let searchLoadPromise = null;
+        let flatResults = [];
+        let activeResultIdx = 0;
+        let lastFocusedEl = null;
+
+        async function ensureSearchIndex() {
+            if (searchIndex) return searchIndex;
+            if (!searchLoadPromise) {
+                searchLoadPromise = fetch('/search-index.json')
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.json();
+                    })
+                    .then(data => {
+                        searchIndex = Array.isArray(data) ? data : [];
+                        return searchIndex;
+                    })
+                    .catch(err => {
+                        console.error('Failed to load search index:', err);
+                        searchLoadPromise = null;
+                        return [];
+                    });
+            }
+            return searchLoadPromise;
+        }
+
+        function scoreItem(item, query) {
+            if (!query) {
+                if (item.type === 'cli') {
+                    const featured = ['assemble', 'harvest', 'inspect', 'lint', 'mcp'];
+                    const idx = featured.indexOf(item.command);
+                    return idx >= 0 ? 500 - idx * 10 : 100;
+                }
+                if (item.type === 'guide') return 80;
+                return 40;
+            }
+
+            const q = query.toLowerCase().trim();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const cmd = (item.command || '').toLowerCase();
+            const aliases = (item.aliases || []).map(a => a.toLowerCase());
+            const title = (item.title || '').toLowerCase();
+            const summary = (item.summary || '').toLowerCase();
+            const flags = (item.flags || []).map(f => f.toLowerCase());
+            const headings = (item.headings || []).map(h => h.toLowerCase());
+
+            const haystack = [cmd, ...aliases, title, summary, ...flags, ...headings].join(' ');
+            for (const tok of tokens) {
+                if (!haystack.includes(tok)) return 0;
+            }
+
+            let score = 0;
+            const normalizedQ = q.replace(/^okf\s+/, '');
+            if (cmd && (cmd === normalizedQ || `okf ${cmd}` === q)) score += 1000;
+            else if (aliases.includes(normalizedQ)) score += 900;
+            else if (cmd && cmd.startsWith(normalizedQ)) score += 600;
+
+            for (const f of flags) {
+                const flagParts = f.split(/\s+/);
+                if (flagParts.includes(q) || flagParts.includes(`--${q.replace(/^-+/, '')}`)) {
+                    score += 550;
+                    break;
+                }
+                if (f.includes(q)) {
+                    score += 350;
+                    break;
+                }
+            }
+
+            if (title.includes(q)) score += 250;
+            if (headings.some(h => h.includes(q))) score += 150;
+            if (summary.includes(q)) score += 100;
+
+            for (const tok of tokens) {
+                if (cmd === tok) score += 200;
+                else if (cmd && cmd.includes(tok)) score += 90;
+                if (flags.some(f => f.includes(tok))) score += 120;
+                if (title.includes(tok)) score += 60;
+                if (summary.includes(tok)) score += 30;
+            }
+
+            return score;
+        }
+
+        function iconSvgForType(type) {
+            if (type === 'cli') {
+                return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>';
+            }
+            if (type === 'guide') {
+                return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>';
+            }
+            return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>';
+        }
+
+        function updateActiveRow() {
+            const links = searchResultsEl.querySelectorAll('.search-result-item');
+            links.forEach((el, idx) => {
+                const isActive = idx === activeResultIdx;
+                el.classList.toggle('active', isActive);
+                el.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function renderSearchResults(query) {
+            const q = query.trim();
+            if (searchClearBtn) searchClearBtn.hidden = q.length === 0;
+
+            if (!searchIndex) {
+                searchResultsEl.innerHTML = '<div class="search-empty">Loading search index...</div>';
+                if (searchResultCount) searchResultCount.textContent = '';
+                return;
+            }
+
+            const scored = searchIndex
+                .map(item => ({ item, score: scoreItem(item, q) }))
+                .filter(entry => entry.score > 0)
+                .sort((a, b) => b.score - a.score);
+
+            const groupOrder = ['CLI Commands', 'Guides', 'Sections'];
+            const grouped = new Map();
+            groupOrder.forEach(g => grouped.set(g, []));
+
+            const limitPerGroup = q ? 8 : 5;
+            for (const { item } of scored) {
+                const groupName = item.group || 'Guides';
+                if (!grouped.has(groupName)) grouped.set(groupName, []);
+                const arr = grouped.get(groupName);
+                if (arr.length < limitPerGroup) arr.push(item);
+            }
+
+            flatResults = [];
+            searchResultsEl.innerHTML = '';
+
+            for (const [groupName, items] of grouped.entries()) {
+                if (!items.length) continue;
+                const groupEl = document.createElement('div');
+                groupEl.className = 'search-group';
+
+                const heading = document.createElement('div');
+                heading.className = 'search-group-title';
+                heading.textContent = groupName;
+                groupEl.appendChild(heading);
+
+                const ul = document.createElement('ul');
+                ul.className = 'search-group-list';
+
+                items.forEach(item => {
+                    const globalIdx = flatResults.length;
+                    flatResults.push(item);
+
+                    const li = document.createElement('li');
+                    const link = document.createElement('a');
+                    link.href = item.url;
+                    link.className = 'search-result-item';
+                    link.setAttribute('role', 'option');
+                    link.setAttribute('data-result-index', String(globalIdx));
+
+                    const left = document.createElement('div');
+                    left.className = 'search-result-left';
+
+                    const icon = document.createElement('div');
+                    icon.className = 'search-result-icon';
+                    icon.innerHTML = iconSvgForType(item.type);
+
+                    const text = document.createElement('div');
+                    text.className = 'search-result-text';
+
+                    const titleEl = document.createElement('div');
+                    titleEl.className = item.type === 'cli' ? 'search-result-title is-mono' : 'search-result-title';
+                    titleEl.textContent = item.title;
+
+                    const summaryEl = document.createElement('div');
+                    summaryEl.className = 'search-result-summary';
+                    summaryEl.textContent = item.summary;
+
+                    text.appendChild(titleEl);
+                    text.appendChild(summaryEl);
+                    left.appendChild(icon);
+                    left.appendChild(text);
+                    link.appendChild(left);
+
+                    if (item.badge) {
+                        const badge = document.createElement('span');
+                        badge.className = 'search-result-badge';
+                        badge.textContent = item.badge;
+                        link.appendChild(badge);
+                    }
+
+                    link.addEventListener('mouseenter', () => {
+                        activeResultIdx = globalIdx;
+                        updateActiveRow();
+                    });
+                    link.addEventListener('click', () => {
+                        closeSearchModal(false);
+                    });
+
+                    li.appendChild(link);
+                    ul.appendChild(li);
+                });
+
+                groupEl.appendChild(ul);
+                searchResultsEl.appendChild(groupEl);
+            }
+
+            if (flatResults.length === 0) {
+                searchResultsEl.innerHTML = `<div class="search-empty">No matching commands, flags, or guides for "${q.replace(/</g, '&lt;')}".</div>`;
+                if (searchResultCount) searchResultCount.textContent = '0 results';
+            } else {
+                activeResultIdx = 0;
+                updateActiveRow();
+                if (searchResultCount) {
+                    searchResultCount.textContent = `${flatResults.length} ${flatResults.length === 1 ? 'result' : 'results'}`;
+                }
+            }
+        }
+
+        async function openSearchModal() {
+            lastFocusedEl = document.activeElement;
+            closeMobileDrawer(false);
+            searchModal.hidden = false;
+            document.body.style.overflow = 'hidden';
+            searchInput.focus();
+            searchInput.select();
+            renderSearchResults(searchInput.value);
+            await ensureSearchIndex();
+            renderSearchResults(searchInput.value);
+        }
+
+        function closeSearchModal(restoreFocus = true) {
+            if (searchModal.hidden) return;
+            searchModal.hidden = true;
+            document.body.style.overflow = '';
+            if (restoreFocus && lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                lastFocusedEl.focus();
+            }
+        }
+
+        openSearchBtns.forEach(btn => btn.addEventListener('click', openSearchModal));
+        if (searchEscBtn) searchEscBtn.addEventListener('click', () => closeSearchModal(true));
+        if (searchClearBtn) {
+            searchClearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                renderSearchResults('');
+                searchInput.focus();
+            });
+        }
+
+        searchModal.addEventListener('click', (e) => {
+            if (e.target === searchModal) closeSearchModal(true);
+        });
+
+        searchInput.addEventListener('input', () => {
+            renderSearchResults(searchInput.value);
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (flatResults.length) {
+                    activeResultIdx = (activeResultIdx + 1) % flatResults.length;
+                    updateActiveRow();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (flatResults.length) {
+                    activeResultIdx = (activeResultIdx - 1 + flatResults.length) % flatResults.length;
+                    updateActiveRow();
+                }
+            } else if (e.key === 'Enter') {
+                if (flatResults.length && flatResults[activeResultIdx]) {
+                    e.preventDefault();
+                    const targetUrl = flatResults[activeResultIdx].url;
+                    closeSearchModal(false);
+                    window.location.href = targetUrl;
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeSearchModal(true);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (searchModal.hidden) {
+                    openSearchModal();
+                } else {
+                    closeSearchModal(true);
+                }
+            } else if (e.key === 'Escape' && !searchModal.hidden) {
+                e.preventDefault();
+                closeSearchModal(true);
+            }
+        });
+    }
+
+    // 8. MOBILE NAVIGATION DRAWER
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileDrawerBackdrop = document.getElementById('mobile-drawer-backdrop');
+    const mobileDrawerClose = document.getElementById('mobile-drawer-close');
+
+    function closeMobileDrawer(restoreFocus = true) {
+        if (!mobileDrawerBackdrop || mobileDrawerBackdrop.hidden) return;
+        mobileDrawerBackdrop.hidden = true;
+        document.body.style.overflow = '';
+        if (mobileMenuBtn) {
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) mobileMenuBtn.focus();
+        }
+    }
+
+    function openMobileDrawer() {
+        if (!mobileDrawerBackdrop) return;
+        mobileDrawerBackdrop.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'true');
+        if (mobileDrawerClose) mobileDrawerClose.focus();
+    }
+
+    if (mobileMenuBtn && mobileDrawerBackdrop) {
+        mobileMenuBtn.addEventListener('click', () => {
+            if (mobileDrawerBackdrop.hidden) {
+                openMobileDrawer();
+            } else {
+                closeMobileDrawer(true);
+            }
+        });
+
+        if (mobileDrawerClose) {
+            mobileDrawerClose.addEventListener('click', () => closeMobileDrawer(true));
+        }
+
+        mobileDrawerBackdrop.addEventListener('click', (e) => {
+            if (e.target === mobileDrawerBackdrop) closeMobileDrawer(true);
+        });
+
+        mobileDrawerBackdrop.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => closeMobileDrawer(false));
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !mobileDrawerBackdrop.hidden) {
+                e.preventDefault();
+                closeMobileDrawer(true);
+            }
+        });
     }
 });

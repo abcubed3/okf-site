@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketplace Publishing Guide | OKFgo Docs</title>
+    <meta name="description" content="Publish okf lint to GitHub Marketplace and GitLab CI/CD Catalog.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light' || (!savedTheme && window.matchMedia('(prefers-color-scheme: light)').matches)) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-container">
+            <a href="/" class="logo-group" aria-label="OKF-go Home">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="32" height="32">
+                <span class="logo-text">OKFgo</span>
+            </a>
+
+            <nav class="site-nav" aria-label="Main Navigation">
+                <a href="/#quickstart" class="nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="nav-link">How It Works</a>
+                <a href="/docs/cli/" class="nav-link">CLI</a>
+                <a href="/docs/" class="nav-link active">Docs</a>
+                <a href="/#integrations" class="nav-link">Integrations</a>
+                <a href="/#playground" class="nav-link">Playground</a>
+            </nav>
+
+            <div class="header-actions">
+                <button class="search-trigger-btn" id="open-search-btn" type="button" aria-label="Search documentation and CLI commands (Cmd+K)">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <span class="search-trigger-label">Search...</span>
+                    <kbd class="search-kbd" data-search-kbd>⌘K</kbd>
+                </button>
+                <button class="icon-action-btn mobile-search-btn" id="mobile-search-btn" type="button" aria-label="Open search">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+                <button class="theme-toggle-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">
+                    <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary github-btn" id="github-link">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary header-cta" id="header-cta-install">Get Started</a>
+                <button class="icon-action-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="docs-main">
+        <div class="docs-layout">
+            <aside class="docs-sidebar" aria-label="Documentation Navigation">
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Getting Started</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/" class="docs-sidebar-link">Overview</a></li>
+            <li><a href="/docs/cli/" class="docs-sidebar-link">CLI Reference (20)</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Guides</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/guides/harvesting/" class="docs-sidebar-link">Harvesting Data</a></li>
+<li><a href="/docs/guides/assembly/" class="docs-sidebar-link">Context Assembly</a></li>
+<li><a href="/docs/guides/mcp/" class="docs-sidebar-link">Model Context Protocol (MCP)</a></li>
+<li><a href="/docs/guides/inspect/" class="docs-sidebar-link">Inspecting Bundles</a></li>
+<li><a href="/docs/guides/authentication/" class="docs-sidebar-link">Authentication</a></li>
+<li><a href="/docs/guides/marketplace-publishing/" class="docs-sidebar-link active">Marketplace Publishing</a></li>
+<li><a href="/docs/guides/mcp-apps-plan/" class="docs-sidebar-link">MCP Apps Interactive UI Plan</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">CLI Commands</div>
+        <ul class="docs-sidebar-list docs-sidebar-cli-list">
+            <li><a href="/docs/cli/init/" class="docs-sidebar-link"><code>okf init</code></a></li>
+<li><a href="/docs/cli/lint/" class="docs-sidebar-link"><code>okf lint</code></a></li>
+<li><a href="/docs/cli/inspect/" class="docs-sidebar-link"><code>okf inspect</code></a></li>
+<li><a href="/docs/cli/harvest/" class="docs-sidebar-link"><code>okf harvest</code></a></li>
+<li><a href="/docs/cli/assemble/" class="docs-sidebar-link"><code>okf assemble</code></a></li>
+<li><a href="/docs/cli/mcp/" class="docs-sidebar-link"><code>okf mcp</code></a></li>
+<li><a href="/docs/cli/skill/" class="docs-sidebar-link"><code>okf skill</code></a></li>
+<li><a href="/docs/cli/agent/" class="docs-sidebar-link"><code>okf agent</code></a></li>
+<li><a href="/docs/cli/ask/" class="docs-sidebar-link"><code>okf ask</code></a></li>
+<li><a href="/docs/cli/lsp/" class="docs-sidebar-link"><code>okf lsp</code></a></li>
+<li><a href="/docs/cli/doc/" class="docs-sidebar-link"><code>okf doc</code></a></li>
+<li><a href="/docs/cli/sync/" class="docs-sidebar-link"><code>okf sync</code></a></li>
+<li><a href="/docs/cli/export/" class="docs-sidebar-link"><code>okf export</code></a></li>
+<li><a href="/docs/cli/diff/" class="docs-sidebar-link"><code>okf diff</code></a></li>
+<li><a href="/docs/cli/merge/" class="docs-sidebar-link"><code>okf merge</code></a></li>
+<li><a href="/docs/cli/auth/" class="docs-sidebar-link"><code>okf auth</code></a></li>
+<li><a href="/docs/cli/publish/" class="docs-sidebar-link"><code>okf publish</code></a></li>
+<li><a href="/docs/cli/push/" class="docs-sidebar-link"><code>okf push</code></a></li>
+<li><a href="/docs/cli/pull/" class="docs-sidebar-link"><code>okf pull</code></a></li>
+<li><a href="/docs/cli/search/" class="docs-sidebar-link"><code>okf search</code></a></li>
+        </ul>
+    </div>
+</aside>
+            <article class="docs-content">
+                
+      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span>
+        <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
+        <span>Marketplace Publishing Guide</span>
+      </nav>
+      <div class="docs-prose">
+        <h1 id="publishing-okf-lint-to-github-marketplace-gitlab-ci-cd-catalog">Publishing OKF Lint to GitHub Marketplace &amp; GitLab CI/CD Catalog</h1>
+<p>This guide provides step-by-step instructions for publishing and releasing the <strong><code>okf lint</code></strong> GitHub Action and GitLab CI Component to the <strong>GitHub Marketplace</strong> and <strong>GitLab CI/CD Catalog</strong>.</p>
+<hr>
+<h2 id="1-github-marketplace-publishing-guide">🐙 1. GitHub Marketplace Publishing Guide</h2>
+<h3 id="prerequisites">Prerequisites</h3>
+<ol><li><strong>Repository Visibility:</strong> The repository (<code>abcubed3/okf</code>) must be <strong>Public</strong>.</li><li><strong>Root <code>action.yml</code>:</strong> The <code>action.yml</code> file must reside in the root of the default branch (<code>main</code>).</li><li><strong>Branding &amp; Description:</strong> Ensure <code>action.yml</code> contains <code>name</code>, <code>description</code>, <code>author</code>, and <code>branding</code> fields:</li></ol>
+<p>``<code>yaml name: &#39;OKFgo Lint&#39; description: &#39;Lint and validate Open Knowledge Format (OKF) markdown bundles for specification conformance and broken links.&#39; author: &#39;abcubed3&#39; branding: icon: &#39;check-circle&#39; color: &#39;blue&#39; </code>``</p>
+<h3 id="step-1-draft-a-new-release-on-github">Step 1: Draft a New Release on GitHub</h3>
+<ol><li>Navigate to your GitHub repository: <code>https://github.com/abcubed3/okf</code>.</li><li>On the right sidebar, click <strong>Releases</strong> -&gt; <strong>Draft a new release</strong>.</li><li>Click <strong>Choose a tag</strong>, type <code>v1.0.0</code> (or your target version), and click <strong>Create new tag: v1.0.0 on publish</strong>.</li><li>In the Release title, enter <code>OKF Lint Action v1.0.0</code>.</li></ol>
+<h3 id="step-2-enable-github-marketplace-checkbox">Step 2: Enable GitHub Marketplace Checkbox</h3>
+<ol><li>At the top of the release draft page, you will see a banner:</li></ol>
+<blockquote><p><strong>&quot;Publish this Action to the GitHub Marketplace&quot;</strong></p></blockquote>
+<ol><li>Check the box <strong>Publish this Action to the GitHub Marketplace</strong>.</li><li>Fill out the required Marketplace metadata:</li></ol>
+<ul><li><strong>Primary Category:</strong> <em>Code quality</em> or <em>Testing</em></li><li><strong>Secondary Category:</strong> <em>Developer tools</em></li><li><strong>Icon &amp; Color:</strong> Will default to the values in <code>action.yml</code> (<code>check-circle</code> / <code>blue</code>).</li></ul>
+<h3 id="step-3-publish-release">Step 3: Publish Release</h3>
+<ol><li>Write release notes or click <strong>Generate release notes</strong>.</li><li>Click <strong>Publish release</strong>.</li><li>GitHub will validate the Action metadata and publish your Action live to the GitHub Marketplace at:</li></ol>
+<p><code>https://github.com/marketplace/actions/okfgo-lint</code></p>
+<h3 id="step-4-maintain-major-version-floating-tags-v1">Step 4: Maintain Major Version Floating Tags (<code>v1</code>)</h3>
+<p>GitHub Action best practices recommend providing a floating major version tag (e.g. <code>v1</code>) so users can pin <code>uses: abcubed3/okf@v1</code> and automatically receive non-breaking patch/minor updates.</p>
+<p>You can automate or manually update the floating <code>v1</code> tag:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-marketplace-publishing-code-1" class="language-bash"># Push tag v1 to point to v1.0.0
+git tag -fa v1 -m &quot;Update v1 tag alias to v1.0.0&quot;
+git push origin v1 --force</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-marketplace-publishing-code-1" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<hr>
+<h2 id="2-gitlab-ci-cd-catalog-publishing-guide">🦊 2. GitLab CI/CD Catalog Publishing Guide</h2>
+<p>GitLab 16.0+ supports the official <strong>GitLab CI/CD Catalog</strong> for publishing reusable CI components.</p>
+<h3 id="component-structure-overview">Component Structure Overview</h3>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-marketplace-publishing-code-2" class="language-text">okf/
+├── README.md                 # Documentation describing component usage
+├── .gitlab-ci.yml            # Tests component &amp; runs release pipeline
+└── templates/
+    └── lint.yml              # Component definition using spec.inputs</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-marketplace-publishing-code-2" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<h3 id="step-1-enable-ci-cd-catalog-setting-in-gitlab">Step 1: Enable CI/CD Catalog Setting in GitLab</h3>
+<ol><li>Navigate to your project on GitLab: <strong>Settings</strong> -&gt; <strong>General</strong>.</li><li>Expand <strong>Visibility, project features, permissions</strong>.</li><li>Scroll to <strong>CI/CD Catalog resource</strong> and toggle it <strong>ON</strong>.</li><li>Click <strong>Save changes</strong>.</li></ol>
+<h3 id="step-2-tag-a-semantic-version-release">Step 2: Tag a Semantic Version Release</h3>
+<p>Publishing a release tag automatically publishes the component to the GitLab CI/CD Catalog:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-marketplace-publishing-code-3" class="language-bash">git tag v1.0.0
+git push origin v1.0.0</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-marketplace-publishing-code-3" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<h3 id="step-3-verify-in-gitlab-ci-cd-catalog">Step 3: Verify in GitLab CI/CD Catalog</h3>
+<ol><li>Go to <strong>CI/CD</strong> -&gt; <strong>Catalog</strong> in GitLab.</li><li>Search for <code>okf</code> or browse the <strong>Testing / Code Quality</strong> components.</li><li>Users can include your component in their pipelines using:</li></ol>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-marketplace-publishing-code-4" class="language-yaml">include:
+  - component: $CI_SERVER_FQDN/abcubed3/okf/lint@v1.0.0
+    inputs:
+      stage: test
+      path: &#39;.&#39;</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-marketplace-publishing-code-4" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<hr>
+<h2 id="summary-of-user-usage">💡 Summary of User Usage</h2>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Marketplace / Platform</th><th>Inclusion Snippet</th></tr></thead><tbody><tr><td><strong>GitHub Actions</strong></td><td><code>uses: abcubed3/okf@v1</code></td></tr><tr><td><strong>GitLab CI/CD Catalog</strong></td><td><code>- component: gitlab.com/abcubed3/okf/lint@v1.0.0</code></td></tr></tbody></table></div>
+      </div>
+      <div class="docs-page-footer">
+        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
+        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
+      </div>
+    
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="footer-logo-icon" width="26" height="26">
+                <span class="footer-logo-text">OKFgo</span>
+                <span class="footer-copy">&copy; 2026 &bull; Apache 2.0 License</span>
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+                <a href="/docs/">Docs</a>
+                <a href="/docs/cli/">CLI Reference</a>
+                <a href="https://github.com/open-knowledge-format/open-knowledge-format" target="_blank" rel="noopener noreferrer">OKF Spec v0.3</a>
+            </div>
+        </div>
+    </footer>
+    <!-- Command-Palette Search Modal -->
+    <div class="search-modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="Search OKFgo documentation" hidden>
+        <div class="search-modal">
+            <div class="search-input-row">
+                <svg class="search-modal-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" class="search-input" id="search-modal-input" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
+                <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear search query" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <button type="button" class="search-esc-btn" id="search-esc-btn" aria-label="Close search">Esc</button>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+            <div class="search-modal-footer">
+                <div class="search-footer-hints">
+                    <span><kbd>↑↓</kbd> Navigate</span>
+                    <span><kbd>↵</kbd> Open</span>
+                    <span><kbd>Esc</kbd> Close</span>
+                </div>
+                <span class="search-result-count" id="search-result-count"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden>
+        <aside class="mobile-drawer" id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+            <div class="mobile-drawer-header">
+                <a href="/" class="logo-group">
+                    <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="28" height="28">
+                    <span class="logo-text">OKFgo</span>
+                </a>
+                <button class="icon-action-btn" id="mobile-drawer-close" type="button" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <nav class="mobile-drawer-nav" aria-label="Mobile Primary Navigation">
+                <a href="/#quickstart" class="mobile-nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="mobile-nav-link">How It Works</a>
+                <a href="/docs/cli/" class="mobile-nav-link">CLI Reference</a>
+                <a href="/docs/" class="mobile-nav-link">Docs</a>
+                <a href="/#integrations" class="mobile-nav-link">Integrations</a>
+                <a href="/#playground" class="mobile-nav-link">Playground</a>
+            </nav>
+            <div class="mobile-drawer-actions">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary mobile-drawer-btn">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary mobile-drawer-btn">Get Started</a>
+            </div>
+        </aside>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+</body>
+</html>

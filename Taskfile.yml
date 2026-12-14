@@ -14,16 +14,30 @@ tasks:
       - task --list
 
   sync:
-    desc: Sync root site assets into public/ for Firebase Hosting
+    desc: Sync root site assets and WASM bundle into public/ for Firebase Hosting
     cmds:
-      - mkdir -p public
+      - mkdir -p public public/wasm
       - |
-        for f in index.html style.css app.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest; do
+        for f in index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest; do
           if [ -e "$f" ]; then
             cp "$f" public/
           fi
         done
+      - |
+        if [ -f ../okf/dist/wasm/okf-playground.wasm ] && [ -f ../okf/dist/wasm/wasm_exec.js ]; then
+          mkdir -p wasm
+          cp ../okf/dist/wasm/okf-playground.wasm wasm/okf-playground.wasm
+          cp ../okf/dist/wasm/wasm_exec.js wasm/wasm_exec.js
+        fi
+        if [ -d wasm ]; then
+          for wf in wasm/*.wasm wasm/wasm_exec.js; do
+            if [ -e "$wf" ]; then
+              cp "$wf" public/wasm/
+            fi
+          done
+        fi
       - '[ -f ../okf/install.sh ] && cp ../okf/install.sh public/install.sh || true'
+      - node scripts/build-docs.mjs
 
   serve:
     desc: Run the site locally with instant reload on file edits (override via PORT=3000)
