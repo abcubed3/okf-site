@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Apps Interactive UI Plan | OKFgo Docs</title>
+    <meta name="description" content="Architecture and implementation plan for interactive UI extensions alongside OKF MCP tools.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light' || (!savedTheme && window.matchMedia('(prefers-color-scheme: light)').matches)) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-container">
+            <a href="/" class="logo-group" aria-label="OKF-go Home">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="32" height="32">
+                <span class="logo-text">OKFgo</span>
+            </a>
+
+            <nav class="site-nav" aria-label="Main Navigation">
+                <a href="/#quickstart" class="nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="nav-link">How It Works</a>
+                <a href="/docs/cli/" class="nav-link">CLI</a>
+                <a href="/docs/" class="nav-link active">Docs</a>
+                <a href="/#integrations" class="nav-link">Integrations</a>
+                <a href="/#playground" class="nav-link">Playground</a>
+            </nav>
+
+            <div class="header-actions">
+                <button class="search-trigger-btn" id="open-search-btn" type="button" aria-label="Search documentation and CLI commands (Cmd+K)">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <span class="search-trigger-label">Search...</span>
+                    <kbd class="search-kbd" data-search-kbd>⌘K</kbd>
+                </button>
+                <button class="icon-action-btn mobile-search-btn" id="mobile-search-btn" type="button" aria-label="Open search">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+                <button class="theme-toggle-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">
+                    <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary github-btn" id="github-link">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary header-cta" id="header-cta-install">Get Started</a>
+                <button class="icon-action-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="docs-main">
+        <div class="docs-layout">
+            <aside class="docs-sidebar" aria-label="Documentation Navigation">
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Getting Started</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/" class="docs-sidebar-link">Overview</a></li>
+            <li><a href="/docs/cli/" class="docs-sidebar-link">CLI Reference (20)</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Guides</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/guides/harvesting/" class="docs-sidebar-link">Harvesting Data</a></li>
+<li><a href="/docs/guides/assembly/" class="docs-sidebar-link">Context Assembly</a></li>
+<li><a href="/docs/guides/mcp/" class="docs-sidebar-link">Model Context Protocol (MCP)</a></li>
+<li><a href="/docs/guides/inspect/" class="docs-sidebar-link">Inspecting Bundles</a></li>
+<li><a href="/docs/guides/authentication/" class="docs-sidebar-link">Authentication</a></li>
+<li><a href="/docs/guides/marketplace-publishing/" class="docs-sidebar-link">Marketplace Publishing</a></li>
+<li><a href="/docs/guides/mcp-apps-plan/" class="docs-sidebar-link active">MCP Apps Interactive UI Plan</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">CLI Commands</div>
+        <ul class="docs-sidebar-list docs-sidebar-cli-list">
+            <li><a href="/docs/cli/init/" class="docs-sidebar-link"><code>okf init</code></a></li>
+<li><a href="/docs/cli/lint/" class="docs-sidebar-link"><code>okf lint</code></a></li>
+<li><a href="/docs/cli/inspect/" class="docs-sidebar-link"><code>okf inspect</code></a></li>
+<li><a href="/docs/cli/harvest/" class="docs-sidebar-link"><code>okf harvest</code></a></li>
+<li><a href="/docs/cli/assemble/" class="docs-sidebar-link"><code>okf assemble</code></a></li>
+<li><a href="/docs/cli/mcp/" class="docs-sidebar-link"><code>okf mcp</code></a></li>
+<li><a href="/docs/cli/skill/" class="docs-sidebar-link"><code>okf skill</code></a></li>
+<li><a href="/docs/cli/agent/" class="docs-sidebar-link"><code>okf agent</code></a></li>
+<li><a href="/docs/cli/ask/" class="docs-sidebar-link"><code>okf ask</code></a></li>
+<li><a href="/docs/cli/lsp/" class="docs-sidebar-link"><code>okf lsp</code></a></li>
+<li><a href="/docs/cli/doc/" class="docs-sidebar-link"><code>okf doc</code></a></li>
+<li><a href="/docs/cli/sync/" class="docs-sidebar-link"><code>okf sync</code></a></li>
+<li><a href="/docs/cli/export/" class="docs-sidebar-link"><code>okf export</code></a></li>
+<li><a href="/docs/cli/diff/" class="docs-sidebar-link"><code>okf diff</code></a></li>
+<li><a href="/docs/cli/merge/" class="docs-sidebar-link"><code>okf merge</code></a></li>
+<li><a href="/docs/cli/auth/" class="docs-sidebar-link"><code>okf auth</code></a></li>
+<li><a href="/docs/cli/publish/" class="docs-sidebar-link"><code>okf publish</code></a></li>
+<li><a href="/docs/cli/push/" class="docs-sidebar-link"><code>okf push</code></a></li>
+<li><a href="/docs/cli/pull/" class="docs-sidebar-link"><code>okf pull</code></a></li>
+<li><a href="/docs/cli/search/" class="docs-sidebar-link"><code>okf search</code></a></li>
+        </ul>
+    </div>
+</aside>
+            <article class="docs-content">
+                
+      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span>
+        <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
+        <span>MCP Apps Interactive UI Plan</span>
+      </nav>
+      <div class="docs-prose">
+        <h1 id="mcp-apps-interactive-ui-extension-implementation-plan">MCP Apps Interactive UI Extension — Implementation Plan</h1>
+<p>This document specifies and plans an <strong>MCP Apps (<code>io.modelcontextprotocol/ui</code>) interactive UI extension</strong> for the <code>okf</code> MCP server (<code>pkg/server/mcp</code>), enabling compatible MCP hosts to render interactive knowledge-graph, context-assembly, grounded Q&amp;A, and agent-skill workflows directly alongside <code>okf</code>&#39;s existing read-only MCP tools while preserving full backward compatibility for text-only MCP clients.</p>
+<blockquote><p><strong>Status:</strong> v1 Implemented. Rather than vendoring external <code>cytoscape.min.js</code> + <code>marked.min.js</code> (~400 KB), the shipped implementation in <code>okf/pkg/server/mcp/ui</code> uses zero-dependency embedded <code>graph.js</code> + <code>markdown.js</code> (~116 KiB across all 6 embedded UI assets). Note that the proposed architecture sections below retain their original planning labels.</p></blockquote>
+<hr>
+<h2 id="1-specification-grounding-scope">1. Specification Grounding &amp; Scope</h2>
+<h3 id="1-1-spec-provenance-workspace-reality">1.1 Spec Provenance (Workspace Reality)</h3>
+<p>Exhaustive inspection of <code>/Users/abcubed3/okf-go/okf</code> (and the wider workspace) confirms that <strong>no pre-existing <code>mcp-app</code>, <code>ext-apps</code>, or <code>ui://</code> specification document exists in <code>okf/</code></strong> (or in sibling workspace directories or git branches/tags). Rather than assuming an unstated specification, this plan formalizes the <code>okf</code> MCP Apps specification by combining three grounded sources:</p>
+<ol><li><strong>Official MCP Apps Extension (<code>@modelcontextprotocol/ext-apps</code> / <code>io.modelcontextprotocol/ui</code>)</strong>: Defines <code>ui://</code> HTML resources (<code>text/html;profile=mcp-app</code>), tool <code>_meta.ui</code> linkage (<code>resourceUri</code>, <code>visibility</code>), sandboxed iframe CSP metadata (<code>_meta.ui.csp</code>), and the JSON-RPC <code>window.parent.postMessage</code> host-to-view bridge.</li><li><strong>Existing <code>okf/</code> Codebase Capabilities</strong>:</li></ol>
+<ul><li>MCP server (<code>pkg/server/mcp/mcp.go</code>, <code>pkg/server/mcp/remote_bridge.go</code>, <code>internal/cli/server.go</code>) built on <code>github.com/modelcontextprotocol/go-sdk v1.8.0</code> (<code>okf/go.mod</code>).</li><li>Interactive HTML portal (<code>pkg/generator/generator.go</code>, <code>pkg/generator/template.go</code>) implementing Cytoscape.js graph navigation, dark/light theming, OKF v0.3 trust/staleness badges, attested computation cards, citations, and backlinks.</li><li>Core domain, graph, assembly, validation, AI, skill, and asset-embedding packages (<code>pkg/bundle</code>, <code>pkg/assembly</code>, <code>pkg/validator</code>, <code>pkg/ai</code>, <code>pkg/skill</code>, <code>skills/embed.go</code>).</li></ul>
+<ol><li><strong>Non-Normative Workspace Roadmap Context (Outside <code>okf/</code>)</strong>: Concepts from <code>/Users/abcubed3/okf-go/ideas/roadmap.md</code> and <code>/Users/abcubed3/okf-go/ideas/hub/features.md</code> (Visual Graph Viewer, BFS Assembly Simulator, Token Budget Monitor) inform the user workflows, adapted to <code>okf/</code>&#39;s read-only MCP tool invariants.</li></ol>
+<h3 id="1-2-in-scope-read-only-v1-vs-deferred-work">1.2 In-Scope (Read-Only v1) vs. Deferred Work</h3>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Scope</th><th>Included in v1 Plan</th><th>Explicitly Deferred</th></tr></thead><tbody><tr><td><strong>Read-only exploration &amp; simulation</strong></td><td>Graph explorer, concept/trust/provenance inspector, BFS context assembly &amp; token budget simulator, grounded Q&amp;A &amp; attestation viewer, agent skill preview</td><td>Mutating/authoring UI (Concept Creator forms, bundle editing, <code>okf diff</code>/<code>merge</code>, <code>okf lint --migrate-v03</code> writes)</td></tr><tr><td><strong>Execution boundaries</strong></td><td>Inspecting <code>Attested Computation</code> metadata (<code>runtime</code>, <code>parameters</code>, <code>executor</code>, <code>attester</code>, <code>SanctionedQuery</code>)</td><td>Arbitrary SQL/script/executor execution from the MCP App UI</td></tr><tr><td><strong>Deployment targets</strong></td><td>Local <code>okf mcp --transport stdio</code> and <code>okf mcp --transport http</code> serving <code>ui://okf/*</code>; <code>RunRemoteBridge</code> (<code>pkg/server/mcp/remote_bridge.go</code>) is <em>relay-compatible</em> with <code>ui://</code> and <code>_meta.ui</code> JSON-RPC frames (no bridge code change needed, subject to <code>bridgeMaxMessageBytes = 10 MB</code>)</td><td>Hosted multi-tenant <code>hub/</code> MCP server parity (<code>hub/</code> is a separate Go module pinned to <code>go-sdk v0.4.0</code>, currently exposing <code>/api/mcp/sse</code> with no <code>/mcp/http</code> endpoint or <code>ui://</code> resources), which is required for live end-to-end <code>okf mcp --remote &lt;org&gt;/&lt;bundle&gt;</code> UI serving</td></tr><tr><td><strong>Build &amp; packaging</strong></td><td>Pure Go <code>CGO_ENABLED=0</code> single binary with <code>//go:embed</code> static UI assets</td><td>Requiring Node.js/npm/Vite in <code>Taskfile.yml</code>, <code>.goreleaser.yaml</code>, or <code>.github/workflows/ci.yml</code></td></tr></tbody></table></div>
+<hr>
+<h2 id="2-protocol-architecture-overview">2. Protocol &amp; Architecture Overview</h2>
+<h3 id="2-1-sdk-readiness-capability-negotiation-go-sdk-v1-8-0">2.1 SDK Readiness &amp; Capability Negotiation (<code>go-sdk v1.8.0</code>)</h3>
+<p><code>okf/go.mod</code> uses <code>github.com/modelcontextprotocol/go-sdk v1.8.0</code>. Direct inspection of <code>github.com/modelcontextprotocol/go-sdk/mcp</code> confirms native support for every primitive required by MCP Apps without upgrading or replacing the SDK:</p>
+<ul><li><code>sdk.ServerOptions.Capabilities</code> (<code>*sdk.ServerCapabilities</code>) exposes <code>Extensions map[string]any</code> (<code>json:&quot;extensions,omitempty&quot;</code>) and <code>(*ServerCapabilities).AddExtension(name string, settings map[string]any)</code>.</li><li><code>sdk.Tool</code>, <code>sdk.Resource</code>, <code>sdk.ResourceContents</code>, and <code>sdk.CallToolResult</code> all include <code>Meta</code> (<code>json:&quot;_meta,omitempty&quot;</code>).</li><li><code>(*sdk.Server).AddResource</code> accepts arbitrary scheme URIs such as <code>ui://okf/...</code>.</li></ul>
+<p>Currently, <code>NewMCPServer</code> in <code>pkg/server/mcp/mcp.go</code> passes <code>nil</code> as <code>ServerOptions</code> to <code>sdk.NewServer</code>. To advertise MCP Apps support:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-mcp-apps-plan-code-1" class="language-go">// Illustrative change in pkg/server/mcp/mcp.go (NewMCPServer)
+caps := &amp;sdk.ServerCapabilities{}
+caps.AddExtension(&quot;io.modelcontextprotocol/ui&quot;, map[string]any{
+    &quot;mimeTypes&quot;: []string{&quot;text/html;profile=mcp-app&quot;},
+})
+
+sdkServer := sdk.NewServer(
+    &amp;sdk.Implementation{
+        Name:    &quot;okf-server&quot;,
+        Version: &quot;1.0.0&quot;,
+    },
+    &amp;sdk.ServerOptions{
+        Capabilities: caps,
+        // Optional: if enabling (*sdk.Server).ResourceUpdated notifications for MCP hosts,
+        // SubscribeHandler and UnsubscribeHandler must BOTH be set (or both nil; sdk.NewServer panics otherwise).
+    },
+)</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-mcp-apps-plan-code-1" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<blockquote><p><strong>SDK Behavior Note:</strong> In <code>go-sdk v1.8.0</code>, when <code>ServerOptions.Capabilities</code> is non-nil, leaving <code>Tools</code>, <code>Resources</code>, and <code>Prompts</code> nil allows the SDK to infer them automatically as tools, resources, and prompts are registered, while overriding the default historical <code>{&quot;logging&quot;:{}}</code> capability if <code>Logging</code> is nil (preserve <code>Logging: &amp;sdk.LoggingCapabilities{}</code> only if existing clients expect it; current <code>TestMCPServer</code> does not depend on logging capability). In addition, <code>Server.capabilities()</code> enables <code>Capabilities.Resources.Subscribe = true</code> <strong>only</strong> when <code>ServerOptions.SubscribeHandler</code> is non-nil, and <code>sdk.NewServer</code> requires <code>SubscribeHandler</code> and <code>UnsubscribeHandler</code> to <strong>both</strong> be set (or <strong>both</strong> nil—setting only one panics); when both are nil, <code>resources/subscribe</code> is rejected and <code>(*sdk.Server).ResourceUpdated</code> delivers to zero sessions. <code>go-sdk v1.8.0</code> has no <code>(*sdk.Server).ResourceListChanged</code> method (<code>notifications/resources/list_changed</code> is emitted internally only by <code>AddResource</code>/<code>RemoveResources</code>/<code>AddResourceTemplate</code>/<code>RemoveResourceTemplates</code>).</p></blockquote>
+<h3 id="2-2-ui-resources-tool-meta-ui-and-host-view-bridge">2.2 <code>ui://</code> Resources, Tool <code>_meta.ui</code>, and Host-View Bridge</h3>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-mcp-apps-plan-code-2">┌──────────────────────────────────────────────────────────────────────┐
+│ MCP Host (Claude Desktop / VS Code / Cursor / Antigravity)           │
+│                                                                      │
+│  1. initialize  &lt;──►  Capabilities.Extensions[&quot;io.modelcontextprotocol/ui&quot;]
+│  2. tools/list  &lt;──►  Tool._meta.ui = { resourceUri, visibility }    │
+│  3. resources/read(&quot;ui://okf/&lt;view&gt;&quot;)                                │
+│         └──► returns text/html;profile=mcp-app + _meta.ui.csp        │
+│                                                                      │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │ Sandboxed &lt;iframe&gt; (deny-by-default network/CDN CSP)           │  │
+│  │                                                                │  │
+│  │  • ui/initialize ─────────────────────────► Host               │  │
+│  │  • ui/notifications/initialized ──────────► Host               │  │
+│  │  • Host ──► ui/notifications/tool-input / tool-result          │  │
+│  │  • Host ──► ui/notifications/host-context-changed (theme/size) │  │
+│  │  • View ──► tools/call (e.g. get_concept, assemble_context)    │  │
+│  │  • View ──► resources/read (e.g. okf://concept/{+id})          │  │
+│  │  • View ──► ui/update-model-context (sync selected concept)    │  │
+│  │  • View ──► ui/message / ui/open-link (prompt / external link) │  │
+│  └────────────────────────────────────────────────────────────────┘  │
+└───────────────────────────────────┬──────────────────────────────────┘
+                                    │ MCP JSON-RPC (stdio / HTTP / remote bridge)
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ okf MCP Server (pkg/server/mcp)                                      │
+│  • s.mu.RLock() reads s.bundle, s.graph, s.searchTexts               │
+│  • StartWatcher (fsnotify) atomically swaps state on .md changes     │
+│  • All tools preserve TextContent + StructuredContent + ReadOnlyHint │
+└──────────────────────────────────────────────────────────────────────┘</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-mcp-apps-plan-code-2" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<h4 id="protocol-message-contract-window-parent-postmessage-json-rpc-2-0">Protocol Message Contract (<code>window.parent.postMessage</code> JSON-RPC 2.0)</h4>
+<ol><li><strong>Initialization Handshake</strong>:</li></ol>
+<ul><li>View sends <code>ui/initialize</code> with app identity (<code>name</code>, <code>version</code>) and supported protocol version.</li><li>Host responds with host context (<code>theme</code>, container dimensions/viewport, <code>styles</code>, host capabilities).</li><li>View emits <code>ui/notifications/initialized</code> once listeners are ready; host holds <code>tool-input</code>/<code>tool-result</code> notifications until this notification arrives.</li></ul>
+<ol><li><strong>Host-to-View Notifications</strong>:</li></ol>
+<ul><li><code>ui/notifications/tool-input</code>: Full arguments when a linked tool is invoked.</li><li><code>ui/notifications/tool-input-partial</code>: Optional streaming partial tool arguments; UI renders a non-destructive loading/pending badge until full <code>tool-result</code> arrives.</li><li><code>ui/notifications/tool-result</code>: Receives the <code>CallToolResult</code> (<code>content</code> and <code>structuredContent</code>), hydrating the view immediately without an extra round-trip.</li><li><code>ui/notifications/host-context-changed</code>: Updates theme (<code>light</code>/<code>dark</code>), CSS variables, or available viewport dimensions dynamically.</li></ul>
+<ol><li><strong>View-to-Host Requests</strong>:</li></ol>
+<ul><li><code>tools/call</code>: Invokes <code>okf</code> tools interactively (e.g., clicking a node calls <code>get_concept</code>; adjusting assembly sliders calls <code>assemble_context</code>).</li><li><code>resources/read</code>: Reads <code>okf://index</code> or <code>okf://concept/{+id}</code> when raw Markdown/frontmatter inspection is requested.</li><li><code>ui/update-model-context</code>: Syncs the user&#39;s currently focused concept ID, trust tier, or assembled context summary into the LLM&#39;s conversation context for follow-up turns.</li><li><code>ui/message</code>: Sends an explicit user-triggered follow-up prompt (e.g., &quot;Explain <code>tables/users</code> lineage&quot; or &quot;Run <code>ask_knowledge_base</code> about this concept&quot;).</li><li><code>ui/open-link</code>: Delegates opening external <code>https://</code> citation or <code>resource</code> URLs to the host (subject to host confirmation; never opens arbitrary local/script schemes).</li></ul>
+<h3 id="2-3-graceful-fallback-for-text-only-mcp-hosts">2.3 Graceful Fallback for Text-Only MCP Hosts</h3>
+<p>Clients that do <strong>not</strong> advertise <code>io.modelcontextprotocol/ui</code> in <code>ClientCapabilities.Extensions</code>—or CLI/headless MCP agents—continue working with zero behavioral regression:</p>
+<ul><li>Every tool continues returning its existing <code>sdk.TextContent</code> (<code>Content</code>) and typed Go output struct (<code>StructuredContent</code>) unchanged.</li><li>Non-UI clients ignore <code>Tool.Meta[&quot;ui&quot;]</code> and do not need to read <code>ui://</code> resources.</li><li><code>okf://index</code>, <code>okf://concept/{+id}</code>, and <code>okf_concept_context</code> remain identical (<code>text/markdown</code> and <code>PromptMessage</code>).</li></ul>
+<h3 id="2-4-transport-parity-fsnotify-live-reload">2.4 Transport Parity &amp; <code>fsnotify</code> Live Reload</h3>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Entrypoint / Transport</th><th>Implementation Anchor</th><th>Compatibility Notes</th></tr></thead><tbody><tr><td><code>okf mcp --transport stdio</code></td><td><code>internal/cli/server.go</code>, <code>Server.StartStdio</code> (<code>pkg/server/mcp/mcp.go</code>)</td><td>Shares the same <code>s.sdkServer</code>; <code>ui://</code> resources and <code>_meta.ui</code> metadata work identically.</td></tr><tr><td><code>okf mcp --transport http</code></td><td><code>Server.StartHTTP</code> + <code>secureHandler</code> (<code>pkg/server/mcp/mcp.go</code>)</td><td>Preserves localhost/127.0.0.1 <code>Origin</code> CORS allowlist (<code>403</code> otherwise) and optional <code>s.Token</code> Bearer/<code>?token=</code> auth (<code>401</code> otherwise). Host reads <code>ui://</code> over Streamable HTTP MCP, not direct iframe HTTP fetches.</td></tr><tr><td><code>okf mcp --remote &lt;org&gt;/&lt;bundle&gt;</code></td><td><code>RunRemoteBridge</code> (<code>pkg/server/mcp/remote_bridge.go</code>)</td><td>Relay-compatible as-is: transparently relays newline-delimited JSON-RPC (including <code>ui://</code> and <code>_meta.ui</code> frames) over HTTPS with <code>Mcp-Session-Id</code> and automatic <code>404</code> re-init, enforcing <code>bridgeMaxMessageBytes = 10 * 1024 * 1024</code> (10 MB; target embedded <code>ui://</code> HTML payloads &lt;= 1.5 MB uncompressed). However, <code>--remote</code> targets <code>&lt;host&gt;/mcp/http?bundle=&lt;bundleID&gt;</code> on OKF Hub (<code>hub/</code>), whose MCP server upgrade (<code>go-sdk v0.4.0</code>, <code>/api/mcp/sse</code>, no <code>/mcp/http</code> or <code>ui://</code>) is explicitly deferred out of v1; live <code>--remote</code> UI serving awaits Hub MCP parity.</td></tr><tr><td>Live Reload (<code>fsnotify</code>)</td><td><code>Server.StartWatcher</code> &amp; <code>Server.reloadBundle</code> (<code>pkg/server/mcp/mcp.go</code>)</td><td>Watches non-hidden directories for <code>.md</code> `Write\</td><td>Create\</td><td>Remove<code> events and atomically swaps </code>s.bundle<code>, </code>s.graph<code>, and </code>s.searchTexts<code> under </code>s.mu.Lock()<code>. Parse errors preserve the last valid bundle. Because MCP hosts do not forward </code>notifications/resources/updated<code> directly into the </code>&lt;iframe&gt;<code> bridge (and </code>go-sdk v1.8.0<code> has no </code>(<em>sdk.Server).ResourceListChanged<code> method—</code>notifications/resources/list_changed<code> is only emitted internally on </code>AddResource<code>/</code>RemoveResources<code>/</code>AddResourceTemplate<code>/</code>RemoveResourceTemplates<code>), the UI&#39;s manual **Refresh** action (re-calling </code>list_concepts<code>, </code>get_concept<code>, and </code>okf://graph.json<code>) is the primary stale-data mechanism. Optionally calling </code>(</em>sdk.Server).ResourceUpdated<code> from </code>reloadBundle()<code> requires configuring </code>ServerOptions.SubscribeHandler<code> (and </code>UnsubscribeHandler<code>) so </code>Capabilities.Resources.Subscribe` is enabled, and notifies subscribed MCP <em>hosts</em> only.</td></tr></tbody></table></div>
+<hr>
+<h2 id="3-concrete-user-workflows-mapped-to-existing-okf-capabilities">3. Concrete User Workflows Mapped to Existing <code>okf</code> Capabilities</h2>
+<p>All four core workflows below map directly onto existing <code>okf</code> MCP tools, resources, and <code>pkg/</code> services. Where an optional app-only helper tool enhances UX (such as graph edges or lint diagnostics), it is explicitly separated in Section 4.3.</p>
+<h3 id="3-1-workflow-1-knowledge-graph-explorer-concept-inspector-ui-okf-explorer">3.1 Workflow 1: Knowledge Graph Explorer &amp; Concept Inspector (<code>ui://okf/explorer</code>)</h3>
+<ul><li><strong>Bound Tools</strong>: <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code></li><li><strong>Readable Resources</strong>: <code>okf://index</code>, <code>okf://concept/{+id}</code></li><li><strong>Existing Domain &amp; UI Anchors</strong>: <code>pkg/bundle/concept.go</code> (<code>Frontmatter</code>, <code>TrustTier()</code>, <code>IsStale()</code>, <code>IsDeprecated()</code>, <code>CurrentVerifications()</code>, <code>Citations</code>), <code>pkg/assembly/graph.go</code> (<code>BuildGraph</code>), <code>pkg/generator/template.go</code> (3-pane layout, Cytoscape graph, search/type filter, detail panel, backlinks, citations).</li></ul>
+<p><strong>User Journey</strong>:</p>
+<ol><li>User asks the host AI to <em>&quot;list concepts&quot;</em> or <em>&quot;search for revenue concepts&quot;</em> (<code>list_concepts</code> / <code>search_concepts</code>).</li><li>Host receives tool output with <code>_meta.ui.resourceUri = &quot;ui://okf/explorer&quot;</code> and opens the interactive Explorer view hydrated with <code>ui/notifications/tool-result</code>.</li><li>User filters interactively by:</li></ol>
+<ul><li>Keyword query (<code>query</code>), concept <code>type</code>, <code>tag</code>, and <code>exclude_deprecated</code> (invoking <code>search_concepts</code> via <code>tools/call</code>).</li><li>Trust tier (<code>human-reviewed</code>, <code>machine-confirmed</code>, <code>unverified</code>), lifecycle <code>status</code> (<code>draft</code>, <code>stable</code>, <code>deprecated</code>), and staleness (<code>stale_after</code>).</li></ul>
+<ol><li>Clicking a node or sidebar item invokes <code>get_concept</code> (<code>id</code>) and renders:</li></ol>
+<ul><li>Type badge, title, ID, <code>resource</code>, <code>tags</code>, and normalized frontmatter metadata (normalizing <code>bundle.Frontmatter</code>&#39;s <code>snake_case</code> JSON fields such as <code>stale_after</code>, <code>superseded_by</code>, and <code>usage_window</code> to the <code>camelCase</code> UI model from <code>pkg/generator/template.go</code>, and joining <code>trust_tier</code> from <code>list_concepts</code> or deriving it from <code>verified[]</code>/<code>generated.at</code>).</li><li><strong>OKF v0.3 Trust &amp; Lifecycle Strip</strong>: <code>status</code> pill, <code>superseded_by</code> jump link, <code>trust_tier</code> shield, and <code>stale_after</code> freshness indicator. Because <code>get_concept</code> performs an exact <code>s.bundle.GetConcept(args.ID)</code> lookup while <code>superseded_by</code> may hold a relative or bundle-root <code>.md</code> path (e.g., <code>/metrics/mrr_v2.md</code>, <code>../tables/users_v2.md</code>) or an external URL, callers must strip any <code>#fragment</code> and trailing <code>.md</code> suffix (matching <code>pkg/generator/template.go:1308</code>: <code>href.split(&#39;#&#39;)[0].replace(/\.md$/, &#39;&#39;)</code>) <strong>before</strong> invoking <code>resolveConceptId()</code> (<code>pkg/generator/template.go:1383-1411</code>) when normalizing <code>superseded_by</code> or Markdown links for <code>get_concept</code>, and <code>http://</code>/<code>https://</code> targets must route through <code>ui/open-link</code>.</li><li><strong>Markdown Body, Backlinks &amp; Provenance</strong>: Rendered Markdown with internal relative <code>.md</code> links (normalized by stripping <code>#fragment</code> and trailing <code>.md</code> before <code>resolveConceptId()</code>) rewritten to in-app <code>get_concept</code> navigation, <strong>Cited by</strong> backlinks (from <code>okf://graph.json</code> or <code>get_bundle_graph</code>), and provenance from <code>frontmatter.sources[]</code> and <code>[^id]</code> footnotes. Note that current <code>GetConceptResult</code> omits legacy <code>c.Citations</code> (<code>[]bundle.Citation</code>) and returns external <code>frontmatter.computation</code> paths without resolving file contents via <code>c.ResolvedQuery(s.bundle.Path)</code>—see Section 4.4 for the v1 display vs. optional non-breaking field options.</li></ul>
+<ol><li>Clicking <strong>&quot;Pin to Chat Context&quot;</strong> calls <code>ui/update-model-context</code> with the selected concept ID, trust tier, and summary so subsequent LLM turns stay anchored on what the user is inspecting.</li></ol>
+<h3 id="3-2-workflow-2-context-assembly-playground-token-budget-simulator-ui-okf-assembler">3.2 Workflow 2: Context Assembly Playground &amp; Token Budget Simulator (<code>ui://okf/assembler</code>)</h3>
+<ul><li><strong>Bound Tool</strong>: <code>assemble_context</code> (complements prompt <code>okf_concept_context</code>)</li><li><strong>Existing Domain &amp; CLI Anchors</strong>: <code>pkg/assembly/assembler.go</code> (<code>AssembleContext</code>, <code>AssemblyOptions</code>, <code>AssemblyResult</code>, <code>NodeStat</code>), <code>pkg/assembly/graph.go</code> (<code>ConceptGraph</code>), <code>internal/cli/assemble.go</code> (<code>renderTokenMonitor</code>).</li></ul>
+<p><strong>User Journey</strong>:</p>
+<ol><li>Model or user invokes <code>assemble_context</code> for a seed concept (e.g., <code>id: &quot;tables/users&quot;</code>).</li><li>Host opens <code>ui://okf/assembler</code> hydrated with <code>AssemblyResult</code> (<code>context</code>, <code>totalTokens</code>, <code>totalCharacters</code>, <code>nodes[]</code>).</li><li>The view displays three coordinated panels:</li></ol>
+<ul><li><strong>Traversal Controls</strong>:</li><li><code>id</code> selector (populated/searchable from <code>list_concepts</code>)</li><li><code>depth</code> slider (<code>0..10</code>, matching <code>maxServerDepth = 10</code> in <code>mcp.go</code>)</li><li><code>direction</code> segmented toggle (<code>outbound</code> | <code>inbound</code> | <code>bidirectional</code>)</li><li><code>max_chars</code> slider/input (<code>1..200000</code>, matching <code>maxServerChars = 200000</code> in <code>mcp.go</code>; displays derived <code>maxTokens = max_chars / 4</code>)</li><li><code>format</code> toggle (<code>xml</code> | <code>markdown</code>)</li><li><strong>Token Budget Monitor</strong> (UI adaptation of <code>internal/cli/assemble.go:renderTokenMonitor</code>):</li><li>Overall progress bar (<code>totalTokens</code> / <code>derivedMaxTokens</code> and <code>totalCharacters</code> / <code>max_chars</code>).</li><li>Per-node breakdown table/bars from <code>nodes []assembly.NodeStat</code> (<code>id</code>, <code>tokens</code>, <code>characters</code>, <code>% of budget</code>), ordered by BFS inclusion; clicking any node opens it in the inspector or sets it as the new start ID.</li><li><strong>Assembled Output Preview</strong>:</li><li>Syntax-highlighted XML (<code>&lt;context&gt;...&lt;/context&gt;</code>) or Markdown preview with copy button and <strong>&quot;Send to Model Context&quot;</strong> (<code>ui/update-model-context</code>) or <strong>&quot;Ask AI about Assembled Context&quot;</strong> (<code>ui/message</code>).</li></ul>
+<h3 id="3-3-workflow-3-grounded-q-a-attested-computation-inspector-ui-okf-qa">3.3 Workflow 3: Grounded Q&amp;A &amp; Attested Computation Inspector (<code>ui://okf/qa</code>)</h3>
+<ul><li><strong>Bound Tool</strong>: <code>ask_knowledge_base</code></li><li><strong>Existing Domain Anchors</strong>: <code>pkg/ai/ask.go</code> (<code>AskBundle</code>, <code>AskOptions</code>, <code>AskResult</code>), <code>pkg/bundle/concept.go</code> (<code>SanctionedQuery()</code>, <code>ResolvedQuery()</code>, <code>Frontmatter.Runtime</code>, <code>Parameters</code>, <code>Executor</code>, <code>Attester</code>, legacy <code>Attestation</code>).</li></ul>
+<p><strong>User Journey</strong>:</p>
+<ol><li>Model invokes <code>ask_knowledge_base</code> (<code>query</code>, optional <code>seed_concept</code>, <code>depth</code>).</li><li><code>ui://okf/qa</code> receives <code>AskKnowledgeBaseResult</code> (<code>query</code>, <code>answer</code>, <code>seedConcept</code>, <code>referencedConcepts</code>, <code>attestations</code>) via <code>ui/notifications/tool-result</code>. Because <code>AskKnowledgeBaseResult.Attestations</code> (<code>pkg/server/mcp/mcp.go</code>) is <code>[]string</code> (resolved query strings only, without <code>runtime</code>, <code>parameters</code>, <code>executor</code>, <code>attester</code>, or concept IDs), <code>ui://okf/qa</code> hydrates full attestation metadata cards by issuing follow-up <code>get_concept</code> calls for <code>referencedConcepts</code> (and <code>seedConcept</code>).</li><li>The view renders:</li></ol>
+<ul><li><strong>Synthesized Answer</strong> (cleanly distinguishing Gemini-synthesized responses from <code>pkg/ai/ask.go</code>&#39;s deterministic offline summary when <code>GEMINI_API_KEY</code> is unset).</li><li><strong>Grounding Trail</strong>: Clickable <code>SeedConcept</code> chip (showing if <code>superseded_by</code> resolution redirected from a deprecated seed) and <code>ReferencedConcepts</code> chips that fetch <code>get_concept</code> inline or transition to <code>ui://okf/explorer</code>.</li><li><strong>Attested Computation Cards (Strictly Read-Only)</strong>: Pairs <code>AskKnowledgeBaseResult.Attestations</code> (<code>[]string</code>, already resolved via <code>c.ResolvedQuery(b.Path)</code> by <code>pkg/ai.AskBundle</code>) with hydrated <code>get_concept</code> metadata for <code>referencedConcepts</code> (<code>type: Attested Computation</code> / <code>Attestation</code>) to display <code>runtime</code>, typed <code>parameters</code> schema (<code>name</code>, <code>type</code>, <code>required</code>), <code>executor.resource</code>, <code>attester.resource</code>, and the sanctioned SQL/computation block in read-only syntax highlighting with a parameter-preview builder (never executing queries from the UI; see Section 4.4 regarding external <code>computation:</code> file paths on direct <code>get_concept</code> inspection). Because <code>AskKnowledgeBaseResult.Attestations</code> (<code>[]string</code>) omits concept IDs while <code>get_concept</code> does not resolve external <code>computation:</code> files, when <code>referencedConcepts</code> contains <code>&gt;= 2</code> external-file <code>Attested Computation</code> concepts (or an omitted <code>ResolvedQuery</code>), <code>ui://okf/qa</code> cannot unambiguously pair <code>Attestations[i]</code> to a specific concept card without optional <code>resolved_query</code> on <code>GetConceptResult</code>—so v1 renders unmatched resolved SQL strings in a fallback <strong>&quot;Verified Queries&quot;</strong> list alongside concept-level <code>get_concept</code> metadata cards (unless optional <code>resolved_query</code> is added per Section 4.4).</li><li><strong>Follow-up Input</strong>: Allows refining <code>seed_concept</code> and <code>depth</code> (<code>0..10</code>) and re-running <code>ask_knowledge_base</code> via <code>tools/call</code>.</li></ul>
+<h3 id="3-4-workflow-4-agent-skill-workbench-ui-okf-skill">3.4 Workflow 4: Agent Skill Workbench (<code>ui://okf/skill</code>)</h3>
+<ul><li><strong>Bound Tool</strong>: <code>export_agent_skill</code></li><li><strong>Existing Domain Anchors</strong>: <code>pkg/skill/skill.go</code> (<code>ExportBundleToSkill</code>, <code>ExportOptions</code>), <code>pkg/server/mcp/mcp.go</code> (<code>handleExportAgentSkill</code>).</li></ul>
+<p><strong>User Journey</strong>:</p>
+<ol><li>Model invokes <code>export_agent_skill</code> (<code>name</code>, <code>description</code>, <code>tag</code>, <code>type</code>, <code>include_attestations</code>).</li><li><code>ui://okf/skill</code> renders the compiled <code>SKILL.md</code> (<code>ExportAgentSkillResult.SkillMarkdown</code>) with live filter controls:</li></ol>
+<ul><li><code>name</code> (defaults to <code>&quot;okf-domain-knowledge&quot;</code>), <code>description</code></li><li><code>tag</code> &amp; <code>type</code> selectors (populated from concept summaries)</li><li><code>include_attestations</code> toggle (defaults to <code>true</code>)</li></ul>
+<ol><li>Toggling filters calls <code>export_agent_skill</code> via <code>tools/call</code>, shows resulting <code>SKILL.md</code> size/line count and rendered Markdown/raw preview, and surfaces clear inline feedback if a filter combination matches zero concepts (mirroring <code>ExportBundleToSkill</code> error behavior).</li></ol>
+<hr>
+<h2 id="4-mcp-server-data-contract-changes-pkg-server-mcp">4. MCP Server &amp; Data Contract Changes (<code>pkg/server/mcp</code>)</h2>
+<h3 id="4-1-server-initialization-file-layout">4.1 Server Initialization &amp; File Layout</h3>
+<p>All server-side MCP changes live inside <code>pkg/server/mcp</code>:</p>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>File</th><th>Status</th><th>Responsibility</th></tr></thead><tbody><tr><td><code>pkg/server/mcp/mcp.go</code></td><td>Existing (modify)</td><td>Initialize <code>ServerOptions.Capabilities</code> with <code>io.modelcontextprotocol/ui</code>; attach <code>_meta.ui</code> to tools; call <code>registerUIResources()</code> from <code>registerCapabilities()</code>; optionally configure <code>ServerOptions.SubscribeHandler</code>/<code>UnsubscribeHandler</code> if calling <code>(*sdk.Server).ResourceUpdated</code> from <code>reloadBundle()</code> (host-only notification).</td></tr><tr><td><code>pkg/server/mcp/ui_apps.go</code></td><td><strong>Proposed (to be created)</strong></td><td>Define UI constants (<code>uiExtensionID</code>, <code>uiMIMEType</code>, <code>ui://okf/*</code> URIs), CSP metadata helper, <code>registerUIResources()</code>, and any proposed app-only helper handlers (<code>get_bundle_graph</code>, <code>validate_bundle</code>).</td></tr><tr><td><code>pkg/server/mcp/ui/embed.go</code></td><td><strong>Proposed (to be created)</strong></td><td><code>//go:embed</code> static UI shell and vendored JS/CSS assets (mirroring <code>skills/embed.go</code>).</td></tr><tr><td><code>pkg/server/mcp/ui/*</code></td><td><strong>Proposed (to be created)</strong></td><td>Self-contained HTML/CSS/JS application, MCP <code>postMessage</code> bridge client, and vendored libraries (no external CDN URLs).</td></tr><tr><td><code>pkg/server/mcp/mcp_test.go</code></td><td>Existing (modify)</td><td>Preserve existing tool/resource/prompt assertions; add assertions for <code>_meta.ui</code> and capability negotiation.</td></tr><tr><td><code>pkg/server/mcp/ui_apps_test.go</code></td><td><strong>Proposed (to be created)</strong></td><td>Unit/integration tests for <code>ui://</code> resources, CSP metadata, no-CDN invariant, app-only tools (if added), and non-UI client fallback.</td></tr></tbody></table></div>
+<h3 id="4-2-existing-tools-proposed-ui-resource-mapping">4.2 Existing Tools &amp; Proposed <code>ui://</code> Resource Mapping</h3>
+<p>Existing tool names, input schemas, <code>commonToolAnnotation</code> (<code>ReadOnlyHint: true</code>, <code>IdempotentHint: true</code>, <code>DestructiveHint: false</code>, <code>OpenWorldHint: false</code>), <code>TextContent</code>, and <code>StructuredContent</code> remain <strong>unchanged</strong>. Only <code>sdk.Tool.Meta</code> is added:</p>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Resource / Tool</th><th>Type</th><th><code>ui://</code> Resource URI</th><th><code>_meta.ui.visibility</code></th><th>Notes</th></tr></thead><tbody><tr><td><code>list_concepts</code></td><td>Existing Tool</td><td><code>ui://okf/explorer</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Hydrates full concept list &amp; type/tag facets.</td></tr><tr><td><code>search_concepts</code></td><td>Existing Tool</td><td><code>ui://okf/explorer</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Hydrates filtered search results in explorer.</td></tr><tr><td><code>get_concept</code></td><td>Existing Tool</td><td><code>ui://okf/explorer</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Opens explorer focused directly on <code>id</code> detail pane.</td></tr><tr><td><code>assemble_context</code></td><td>Existing Tool</td><td><code>ui://okf/assembler</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Hydrates BFS node stats, token budget monitor, and XML/Markdown preview.</td></tr><tr><td><code>ask_knowledge_base</code></td><td>Existing Tool</td><td><code>ui://okf/qa</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Hydrates answer, seed/referenced concept chips, and attestation cards.</td></tr><tr><td><code>export_agent_skill</code></td><td>Existing Tool</td><td><code>ui://okf/skill</code></td><td><code>[&quot;model&quot;, &quot;app&quot;]</code></td><td>Hydrates <code>SKILL.md</code> preview and filter workbench.</td></tr><tr><td><code>ui://okf/explorer</code></td><td><strong>Proposed Resource</strong></td><td>—</td><td>—</td><td><code>MIMEType: &quot;text/html;profile=mcp-app&quot;</code>, <code>_meta.ui.csp</code></td></tr><tr><td><code>ui://okf/assembler</code></td><td><strong>Proposed Resource</strong></td><td>—</td><td>—</td><td><code>MIMEType: &quot;text/html;profile=mcp-app&quot;</code>, <code>_meta.ui.csp</code></td></tr><tr><td><code>ui://okf/qa</code></td><td><strong>Proposed Resource</strong></td><td>—</td><td>—</td><td><code>MIMEType: &quot;text/html;profile=mcp-app&quot;</code>, <code>_meta.ui.csp</code></td></tr><tr><td><code>ui://okf/skill</code></td><td><strong>Proposed Resource</strong></td><td>—</td><td>—</td><td><code>MIMEType: &quot;text/html;profile=mcp-app&quot;</code>, <code>_meta.ui.csp</code></td></tr></tbody></table></div>
+<blockquote><p><strong>Shared Shell Optimization:</strong> Rather than maintaining four duplicate HTML apps, <code>ui://okf/explorer</code>, <code>ui://okf/assembler</code>, <code>ui://okf/qa</code>, and <code>ui://okf/skill</code> can all be served from one unified embedded HTML shell (<code>pkg/server/mcp/ui/index.html</code>) parameterized only by an injected initial view (<code>data-initial-view=&quot;explorer|assembler|qa|skill&quot;</code>), allowing users to switch tabs seamlessly inside one mounted iframe while still giving each MCP tool its own dedicated <code>ui://</code> entry URI.</p></blockquote>
+<h3 id="4-3-optional-proposed-extensions-strictly-separated-from-existing-6-tools">4.3 Optional Proposed Extensions (Strictly Separated from Existing 6 Tools)</h3>
+<p>Using only the existing 6 tools, the Explorer cannot render full graph edges (<code>OutLinks</code>/<code>InLinks</code> from <code>assembly.ConceptGraph</code>) without calling <code>get_concept</code> for every concept, and cannot display <code>pkg/validator.ValidateBundle</code> lint issues. Two optional <strong>app-visibility</strong> (<code>_meta.ui.visibility: [&quot;app&quot;]</code>) extensions solve this cleanly without cluttering the LLM&#39;s model-facing tool list:</p>
+<ol><li><strong><code>get_bundle_graph</code> (Proposed Tool, visibility <code>[&quot;app&quot;]</code>)</strong>:</li></ol>
+<ul><li><strong>Annotation</strong>: <code>commonToolAnnotation</code> (<code>ReadOnlyHint: true</code>, <code>IdempotentHint: true</code>, <code>DestructiveHint: false</code>, <code>OpenWorldHint: false</code>).</li><li><strong>Input</strong>: <code>exclude_deprecated *bool</code></li><li><strong>Output (<code>GetBundleGraphResult</code>, Proposed)</strong>:</li><li><code>Title</code>, <code>Description</code>, <code>OKFVersion</code>, <code>License</code> (from <code>s.bundle</code>)</li><li><code>Nodes []ConceptSummary</code> (extended or paired with <code>Stale bool</code>, <code>StaleAfter string</code>, <code>Runtime string</code>)</li><li><code>Edges []GraphEdge</code> (<code>From</code>, <code>To</code> derived from <code>s.graph.Nodes[*].OutLinks</code> under <code>s.mu.RLock()</code>)</li><li><code>Types []string</code>, <code>Tags []string</code></li><li><code>LogMarkdown string</code> (optional <code>s.bundle.LogFiles[&quot;log.md&quot;].Body</code> if present, matching <code>pkg/generator/generator.go</code> update-log drawer)</li><li><strong>Alternative if strict 6-tool list invariant is preferred</strong>: Serve the exact same JSON graph payload as an application-read MCP resource <code>okf://graph.json</code> (<code>MIMEType: &quot;application/json&quot;</code>, <strong>Proposed</strong>) via <code>resources/read</code>, keeping <code>ListTools</code> at exactly 6 tools and requiring zero changes to <code>TestMCPServer</code>&#39;s <code>len(tools.Tools) != 6</code> assertion (<code>pkg/server/mcp/mcp_test.go:70</code>).</li></ul>
+<ol><li><strong><code>validate_bundle</code> (Proposed Tool, visibility <code>[&quot;app&quot;]</code> — Phase 5 / Optional)</strong>:</li></ol>
+<ul><li><strong>Annotation</strong>: <code>commonToolAnnotation</code> (<code>ReadOnlyHint: true</code>).</li><li><strong>Input</strong>: Empty struct (local bundle already in <code>s.bundle</code>; offline/no remote Hub network call by default so <code>OpenWorldHint: false</code> stays true).</li><li><strong>Output</strong>: Wraps <code>validator.ValidateBundle(s.bundle, validator.Options{})</code> returning <code>[]Issue</code> (<code>ConceptID</code>, <code>Path</code>, <code>Severity</code>, <code>Message</code>) and error/warning counts for a Governance &amp; Lint Health panel.</li></ul>
+<p><strong>Recommendation on <code>TestMCPServer</code> (<code>mcp_test.go:70</code>)</strong>: Start Phase 1–3 with <code>okf://graph.json</code> (<strong>Proposed Resource</strong>) so the existing 6-tool contract (<code>len(tools.Tools) == 6</code>) remains untouched during core UI delivery; promote <code>get_bundle_graph</code> / <code>validate_bundle</code> as <code>visibility: [&quot;app&quot;]</code> tools in Phase 5 with an explicit update to <code>TestMCPServer</code> asserting model-visible vs. app-only tool counts and annotations.</p>
+<h3 id="4-4-conceptsummary-getconceptresult-compatibility">4.4 <code>ConceptSummary</code> &amp; <code>GetConceptResult</code> Compatibility</h3>
+<p>Existing <code>ConceptSummary</code> (<code>mcp.go:454-463</code>) returns <code>ID</code>, <code>Type</code>, <code>Title</code>, <code>Description</code>, <code>Tags</code>, <code>Status</code>, <code>TrustTier</code>, and <code>SupersededBy</code>, while <code>GetConceptResult</code> (<code>mcp.go:605-610,630-635</code>) has <code>ID</code>, <code>Path</code>, <code>Frontmatter</code> (typed <code>interface{}</code> and populated with the value <code>c.Frontmatter</code> of type <code>bundle.Frontmatter</code>, not <code>*bundle.Frontmatter</code>), and <code>Body</code>. Implementers must account for three concrete contract details:</p>
+<ol><li><strong><code>snake_case</code> vs. <code>camelCase</code> Normalization &amp; <code>trust_tier</code></strong>: <code>bundle.Frontmatter</code> (<code>pkg/bundle/concept.go</code>) serializes JSON keys in <code>snake_case</code> (<code>stale_after</code>, <code>superseded_by</code>, <code>usage_window</code>, <code>okf_version</code>), whereas <code>pkg/generator/generator.go</code> (<code>ConceptJSON</code>) and <code>pkg/generator/template.go</code> expect <code>camelCase</code> (<code>staleAfter</code>, <code>supersededBy</code>, <code>usageWindow</code>, <code>trustTier</code>, <code>sanctionedQuery</code>). The MCP App UI adapter must normalize <code>get_concept</code> <code>frontmatter</code> fields from <code>snake_case</code> to its view model, and either join <code>trust_tier</code> from <code>list_concepts</code> (<code>ConceptSummary.TrustTier</code>) / <code>okf://graph.json</code> or derive it client-side from <code>verified[]</code> and <code>generated.at</code> (matching <code>Concept.TrustTier()</code> / <code>CurrentVerifications()</code>).</li><li><strong>External <code>frontmatter.computation</code> &amp; Legacy <code>c.Citations</code></strong>: Current <code>GetConceptResult</code> omits legacy v0.1 <code>c.Citations</code> (<code>[]bundle.Citation</code> on <code>bundle.Concept</code>, whereas <code>frontmatter.sources[]</code> is present) and does <strong>not</strong> resolve external <code>frontmatter.computation</code> file paths via <code>c.ResolvedQuery(s.bundle.Path)</code>. For v1, either render external <code>frontmatter.computation</code> paths as read-only file references (while extracting inline <code># Computation</code> fenced/indented blocks from <code>body</code> or legacy <code>frontmatter.attestation.query</code>) and source provenance from <code>frontmatter.sources[]</code>, <strong>or</strong> add optional non-breaking fields (e.g., <code>resolved_query</code>, <code>citations</code>, <code>trust_tier</code> with <code>omitempty</code>) to <code>GetConceptResult</code> / an app-only helper without modifying any existing JSON fields.</li><li><strong><code>AskKnowledgeBaseResult.Attestations</code> Hydration (<code>mcp.go:792</code>)</strong>: <code>AskKnowledgeBaseResult.Attestations</code> is <code>[]string</code> (resolved query strings only, omitting concept IDs), so <code>ui://okf/qa</code> must call <code>get_concept</code> for <code>referencedConcepts</code> (and <code>seedConcept</code>) to hydrate full <code>Attested Computation</code> metadata (<code>runtime</code>, <code>parameters</code>, <code>executor</code>, <code>attester</code>). Moreover, because <code>get_concept</code> does not resolve external <code>computation:</code> files, when <code>referencedConcepts</code> contains <code>&gt;= 2</code> external-file <code>Attested Computation</code> concepts (or when a concept&#39;s <code>ResolvedQuery</code> returns empty and is omitted from <code>Attestations</code>), <code>ui://okf/qa</code> cannot unambiguously pair <code>Attestations[i]</code> to a specific concept card without optional <code>resolved_query</code> on <code>GetConceptResult</code>; unless optional <code>resolved_query</code> is added, v1 renders unmatched resolved SQL strings in a fallback <strong>&quot;Verified Queries&quot;</strong> list alongside concept-level <code>get_concept</code> metadata cards.</li></ol>
+<hr>
+<h2 id="5-frontend-bundle-asset-strategy">5. Frontend Bundle &amp; Asset Strategy</h2>
+<h3 id="5-1-reusing-pkg-generator-template-go-without-its-iframe-blockers">5.1 Reusing <code>pkg/generator/template.go</code> Without Its Iframe Blockers</h3>
+<p><code>pkg/generator/template.go</code> already proves the visual language for OKF bundles, but it cannot be loaded verbatim inside an MCP App iframe due to two architectural incompatibilities:</p>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Concern</th><th>Current <code>pkg/generator/template.go</code></th><th>MCP App Strategy (<code>pkg/server/mcp/ui/</code>)</th></tr></thead><tbody><tr><td><strong>External CDNs</strong></td><td>Loads Google Fonts (<code>Inter</code>, <code>Fira Code</code>), <code>cytoscape@3.28.1</code>, and <code>marked@4.3.0</code> from <code>fonts.googleapis.com</code> / <code>cdn.jsdelivr.net</code>.</td><td><strong>Zero external network dependencies.</strong> Vendor minified <code>cytoscape.min.js</code> and <code>marked.min.js</code> (or lightweight self-contained equivalents) directly inside <code>pkg/server/mcp/ui/</code> and inline/embed them via <code>//go:embed</code>. System UI / monospace font stacks (<code>ui-sans-serif</code>, <code>ui-monospace</code>) replace Google Fonts.</td></tr><tr><td><strong>Data Fetching</strong></td><td>Embeds <code>BundleJSONData</code> into <code>#okf-bundle-data</code> and calls <code>fetch(&#39;concepts/&#39; + id + &#39;.json&#39;)</code>.</td><td>Replaces <code>fetch()</code> with an <strong>MCP App <code>postMessage</code> JSON-RPC bridge</strong> (<code>callTool</code>, <code>readResource</code>, <code>updateModelContext</code>, <code>sendMessage</code>) + hydration from <code>ui/notifications/tool-result</code>.</td></tr><tr><td><strong>Theming &amp; Layout</strong></td><td>Standalone full-viewport header + <code>html.dark</code> toggle + <code>history.replaceState</code> hash routing.</td><td>Preserves the CSS design tokens (<code>--bg</code>, <code>--surface</code>, <code>--border</code>, <code>--text</code>, <code>--muted</code>, <code>--accent</code>, <code>--c-dataset</code>, <code>--c-table</code>, <code>--c-metric</code>, <code>--c-playbook</code>) while binding <code>host-context-changed</code> theme/CSS vars and omitting <code>history.replaceState</code> mutations incompatible with <code>srcdoc</code> iframes.</td></tr></tbody></table></div>
+<h3 id="5-2-embedding-build-pipeline-compatibility">5.2 Embedding &amp; Build Pipeline Compatibility</h3>
+<ul><li><strong>Pattern</strong>: Mirror <code>skills/embed.go</code> using <code>pkg/server/mcp/ui/embed.go</code> (<strong>Proposed</strong>):</li><li><code>//go:embed all:dist</code> (or <code>index.html</code>, <code>app.js</code>, <code>app.css</code>, <code>vendor/*.js</code>) exposing a Go <code>embed.FS</code> or helper <code>RenderViewHTML(view string) (string, error)</code> that injects the vendored scripts/styles cleanly into a single self-contained HTML string returned in <code>ResourceContents.Text</code>.</li><li><strong>Single-Binary &amp; CI Guarantees</strong>:</li><li>Preserves <code>CGO_ENABLED=0</code> in <code>.goreleaser.yaml</code>, <code>Containerfile</code> (<code>gcr.io/distroless/static-debian13:nonroot</code>), <code>Taskfile.yml</code> (<code>task build</code>, <code>task test</code>, <code>task lint</code>, <code>task cross-compile</code>), and <code>.github/workflows/ci.yml</code>.</li><li>Requires <strong>zero</strong> Node.js or npm toolchain step in Go builds or CI. (If TypeScript or a JS bundler is ever used by contributors to refresh vendored assets, the compiled static bundle is committed under <code>pkg/server/mcp/ui/</code> and standard <code>go build</code> / <code>go test</code> only consumes the embedded static files.)</li><li><strong>Payload Size Budget</strong>:</li><li>Cytoscape (~320 KB min / ~105 KB gz) + marked (~35 KB min) + OKF app CSS/JS (~40 KB) totals ~400 KB uncompressed HTML, staying comfortably below <code>bridgeMaxMessageBytes</code> (<code>10 MB</code> in <code>pkg/server/mcp/remote_bridge.go</code>) and keeping <code>resources/read</code> fast over stdio and Streamable HTTP.</li></ul>
+<hr>
+<h2 id="6-security-csp-invariants">6. Security, CSP &amp; Invariants</h2>
+<h3 id="6-1-deny-by-default-sandbox-csp-meta-ui-csp">6.1 Deny-by-Default Sandbox CSP (<code>_meta.ui.csp</code>)</h3>
+<p>When registering <code>ui://okf/*</code> resources (and returning <code>ResourceContents</code>), set <code>_meta.ui</code> on <code>sdk.Resource</code> and <code>sdk.ResourceContents</code>:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-mcp-apps-plan-code-3" class="language-json">{
+  &quot;ui&quot;: {
+    &quot;prefersBorder&quot;: true,
+    &quot;csp&quot;: {
+      &quot;resourceDomains&quot;: [],
+      &quot;connectDomains&quot;: [],
+      &quot;frameDomains&quot;: []
+    }
+  }
+}</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-mcp-apps-plan-code-3" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<ul><li>Empty <code>resourceDomains</code>, <code>connectDomains</code>, and <code>frameDomains</code> enforce <strong>zero outbound network requests</strong> from the sandboxed iframe; all communication flows exclusively through the host-mediated <code>postMessage</code> JSON-RPC bridge.</li><li>Works reliably in strict enterprise, air-gapped, and offline MCP hosts.</li></ul>
+<h3 id="6-2-xss-sanitization-safe-link-handling">6.2 XSS, Sanitization &amp; Safe Link Handling</h3>
+<ol><li><strong>HTML Escaping</strong>: Retain the <code>esc()</code> DOM text-encoding helper from <code>pkg/generator/template.go</code> for all frontmatter fields, concept IDs, tags, attestation parameters, and validator messages.</li><li><strong>Markdown Rendering Hardening</strong>: Because OKF bundle files can originate from untrusted repositories or <code>okf harvest web</code>, configure <code>marked</code> with raw HTML disabled/escaped (or sanitize rendered HTML with an explicit element/attribute allowlist removing <code>&lt;script&gt;</code>, <code>&lt;iframe&gt;</code>, <code>on*</code> attributes, and <code>javascript:</code>/<code>data:</code> URLs) before assigning <code>innerHTML</code>.</li><li><strong>Link &amp; Citation Routing</strong>:</li></ol>
+<ul><li>Relative <code>.md</code> links resolve inside the app via <code>get_concept</code> / <code>okf://concept/{+id}</code>.</li><li>External links allow only <code>http://</code> and <code>https://</code> schemes and delegate navigation through <code>ui/open-link</code> rather than unfiltered <code>&lt;a href&gt;</code>.</li></ul>
+<ol><li><strong>JSON Injection Safety</strong>: Avoid interpolating untrusted strings directly into inline <code>&lt;script&gt;</code> tags; pass initial state via <code>ui/notifications/tool-result</code> or HTML <code>data-*</code> attributes / JSON-escaped <code>&lt;script type=&quot;application/json&quot;&gt;</code> with <code>&lt;/script&gt;</code> sequence escaping (<code>html/template</code> or <code>json.Marshal</code> escaping <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>).</li></ol>
+<h3 id="6-3-read-only-transport-invariants">6.3 Read-Only &amp; Transport Invariants</h3>
+<ul><li><strong>Read-Only Guarantee</strong>: All existing tools and proposed Phase 5 helper tools (<code>get_bundle_graph</code>, <code>validate_bundle</code>) must keep <code>commonToolAnnotation</code> (<code>ReadOnlyHint: true</code>, <code>IdempotentHint: true</code>, <code>DestructiveHint: false</code>, <code>OpenWorldHint: false</code>).</li><li><strong>Attested Computation Non-Execution</strong>: <code>ui://okf/qa</code> and <code>ui://okf/explorer</code> inspect <code>Runtime</code>, <code>Parameters</code>, <code>Executor</code>, <code>Attester</code>, and <code>SanctionedQuery</code> read-only. They must never invoke shells, BigQuery/Spanner drivers, or Python attesters.</li><li><strong>HTTP &amp; Bridge Security</strong>: <code>StartHTTP</code>&#39;s localhost <code>Origin</code> check and <code>s.Token</code> auth in <code>pkg/server/mcp/mcp.go</code>, and <code>RunRemoteBridge</code>&#39;s HTTPS enforcement for non-loopback hosts in <code>pkg/server/mcp/remote_bridge.go</code>, remain unchanged and protect all <code>ui://</code> and <code>tools/call</code> traffic.</li></ul>
+<hr>
+<h2 id="7-phased-execution-plan-task-breakdown">7. Phased Execution Plan &amp; Task Breakdown</h2>
+<h3 id="dependency-order">Dependency Order</h3>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-mcp-apps-plan-code-4">Phase 1: Server Capabilities &amp; ui:// Plumbing (pkg/server/mcp)
+   │
+   ▼
+Phase 2: Embedded UI Shell, Vendored Assets &amp; postMessage Bridge
+   │
+   ├──────────────────────────────┐
+   ▼                              ▼
+Phase 3: Graph Explorer &amp;     Phase 4: Grounded Q&amp;A &amp;
+Assembly Playground Views      Skill Workbench Views
+   │                              │
+   └──────────────┬───────────────┘
+                  ▼
+Phase 5: Optional App-Only Graph/Lint Tools &amp; Docs Sync</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-mcp-apps-plan-code-4" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<h3 id="phase-1-mcp-apps-capability-negotiation-ui-resource-plumbing">Phase 1: MCP Apps Capability Negotiation &amp; <code>ui://</code> Resource Plumbing</h3>
+<ul><li><strong>Goal</strong>: Enable <code>io.modelcontextprotocol/ui</code> extension negotiation, register <code>ui://okf/*</code> resources (with placeholder/minimal HTML initially or hooked to embedded UI), and attach <code>_meta.ui.resourceUri</code> to existing tools without breaking any existing test.</li><li><strong>Target Files</strong>:</li><li><code>pkg/server/mcp/mcp.go</code> (modify <code>NewMCPServer</code>, <code>registerCapabilities</code>)</li><li><code>pkg/server/mcp/ui_apps.go</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/mcp_test.go</code> (add capability &amp; <code>_meta.ui</code> checks)</li><li><strong>Acceptance Criteria</strong>:</li><li><code>InitializeResult.Capabilities.Extensions[&quot;io.modelcontextprotocol/ui&quot;]</code> is advertised when negotiated.</li><li><code>ListTools</code> still returns the 6 existing tools with <code>commonToolAnnotation</code> intact plus <code>_meta.ui.resourceUri</code>.</li><li><code>ListResources</code> includes <code>ui://okf/explorer</code>, <code>ui://okf/assembler</code>, <code>ui://okf/qa</code>, and <code>ui://okf/skill</code> with <code>MIMEType: &quot;text/html;profile=mcp-app&quot;</code>.</li><li>Existing text-only <code>CallTool</code> tests pass unchanged.</li><li><strong>Rollback</strong>: Guard registration behind a small helper in <code>ui_apps.go</code>; reverting removes <code>ServerOptions.Capabilities</code> and <code>Tool.Meta</code>.</li></ul>
+<h3 id="phase-2-self-contained-embedded-ui-shell-postmessage-json-rpc-bridge">Phase 2: Self-Contained Embedded UI Shell &amp; <code>postMessage</code> JSON-RPC Bridge</h3>
+<ul><li><strong>Goal</strong>: Build <code>pkg/server/mcp/ui/</code> with <code>//go:embed</code>, vendored <code>cytoscape.min.js</code> + <code>marked.min.js</code> (zero CDNs), CSS design tokens from <code>pkg/generator/template.go</code>, a <code>snake_case</code>-to-view-model frontmatter adapter (plus <code>resolveConceptId()</code> path normalization after stripping any <code>#fragment</code> and trailing <code>.md</code> suffix per <code>pkg/generator/template.go:1308</code>), host theme/viewport listeners, and the <code>postMessage</code> bridge (<code>ui/initialize</code>, <code>ui/notifications/initialized</code>, <code>tool-input</code>, <code>tool-result</code>, <code>host-context-changed</code>, <code>tools/call</code>, <code>resources/read</code>, <code>ui/update-model-context</code>, <code>ui/message</code>, <code>ui/open-link</code>). Also expose <code>okf://graph.json</code> (<strong>Proposed Resource</strong>) for single-shot graph edge hydration.</li><li><strong>Target Files</strong>:</li><li><code>pkg/server/mcp/ui/embed.go</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/ui/index.html</code>, <code>app.js</code>, <code>app.css</code>, <code>vendor/</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/ui_apps.go</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/ui_apps_test.go</code> (<strong>Proposed</strong>)</li><li><strong>Acceptance Criteria</strong>:</li><li><code>ReadResource(&quot;ui://okf/explorer&quot;)</code> returns valid self-contained HTML with <code>_meta.ui.csp</code> empty domain arrays and zero <code>https://</code> CDN <code>&lt;script&gt;</code>/<code>&lt;link&gt;</code> tags.</li><li>Payload size stays well under <code>bridgeMaxMessageBytes</code> (<code>10 MB</code>).</li><li><code>go build</code> / <code>CGO_ENABLED=0</code> succeeds with no Node.js dependency.</li></ul>
+<h3 id="phase-3-workflow-1-explorer-workflow-2-context-assembly-playground">Phase 3: Workflow 1 (Explorer) &amp; Workflow 2 (Context Assembly Playground)</h3>
+<ul><li><strong>Goal</strong>: Implement the interactive Graph Explorer + Concept Inspector (<code>ui://okf/explorer</code>) and BFS Assembly Playground + Token Budget Simulator (<code>ui://okf/assembler</code>) backed by <code>okf://graph.json</code>, <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code>, and <code>assemble_context</code>.</li><li><strong>Target Files</strong>:</li><li><code>pkg/server/mcp/ui/app.js</code>, <code>app.css</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/ui_apps_test.go</code> (<strong>Proposed</strong>)</li><li><strong>Acceptance Criteria</strong>:</li><li>Explorer renders Cytoscape graph layouts (<code>cose</code>, <code>concentric</code>, <code>breadthfirst</code>, <code>circle</code>, <code>grid</code>), search/type/tag/status/trust filters, v0.3 trust/staleness/<code>superseded_by</code> badges (stripping <code>#fragment</code> and trailing <code>.md</code> per <code>pkg/generator/template.go:1308</code> before calling <code>resolveConceptId()</code> for local <code>superseded_by</code> and Markdown link targets, and routing <code>http(s)</code> targets via <code>ui/open-link</code>), sanitized Markdown, backlinks, <code>frontmatter.sources[]</code> provenance (plus legacy <code>citations</code> if surfaced per §4.4), and <code>ui/update-model-context</code> pin button.</li><li>Assembler exposes <code>depth</code> (<code>0..10</code>), <code>direction</code>, <code>max_chars</code> (<code>1..200000</code>), and <code>format</code> (<code>xml</code>|<code>markdown</code>), renders per-node <code>NodeStat</code> token/character budget bars, and previews formatted XML/Markdown output.</li></ul>
+<h3 id="phase-4-workflow-3-grounded-q-a-attestations-workflow-4-skill-workbench">Phase 4: Workflow 3 (Grounded Q&amp;A &amp; Attestations) &amp; Workflow 4 (Skill Workbench)</h3>
+<ul><li><strong>Goal</strong>: Implement <code>ui://okf/qa</code> (bound to <code>ask_knowledge_base</code>, hydrating concept metadata via <code>get_concept</code>) and <code>ui://okf/skill</code> (bound to <code>export_agent_skill</code>).</li><li><strong>Target Files</strong>:</li><li><code>pkg/server/mcp/ui/app.js</code>, <code>app.css</code> (<strong>Proposed</strong>)</li><li><code>pkg/server/mcp/ui_apps_test.go</code> (<strong>Proposed</strong>)</li><li><strong>Acceptance Criteria</strong>:</li><li>Q&amp;A view renders grounded answers, offline-mode notice when applicable, clickable <code>SeedConcept</code> and <code>ReferencedConcepts</code>, and read-only <code>Attested Computation</code> cards (<code>runtime</code>, <code>parameters</code>, <code>executor</code>, <code>attester</code>, and resolved query text from <code>AskKnowledgeBaseResult.Attestations</code> paired with <code>get_concept</code> hydration on <code>referencedConcepts</code>, falling back to a <strong>&quot;Verified Queries&quot;</strong> list for unmatched resolved SQL strings when <code>&gt;= 2</code> external-file <code>Attested Computation</code> concepts or omitted <code>ResolvedQuery</code> results prevent unambiguous pairing without optional <code>resolved_query</code> on <code>GetConceptResult</code>).</li><li>Skill Workbench lets users adjust <code>name</code>, <code>description</code>, <code>tag</code>, <code>type</code>, <code>include_attestations</code>, calls <code>export_agent_skill</code>, previews <code>SKILL.md</code>, and handles 0-match errors cleanly.</li></ul>
+<h3 id="phase-5-optional-app-only-validation-tool-documentation-sync">Phase 5: Optional App-Only Validation Tool &amp; Documentation Sync</h3>
+<ul><li><strong>Goal</strong>: Optionally add <code>validate_bundle</code> (<strong>Proposed Tool</strong>, <code>_meta.ui.visibility: [&quot;app&quot;]</code>) wrapping <code>pkg/validator.ValidateBundle(s.bundle, validator.Options{})</code> (and optionally promote <code>get_bundle_graph</code>), add a Governance/Lint tab in the UI, and update repository documentation.</li><li><strong>Target Files</strong>:</li><li><code>pkg/server/mcp/ui_apps.go</code> (<strong>Proposed</strong>), <code>pkg/server/mcp/mcp_test.go</code>, <code>pkg/server/mcp/ui_apps_test.go</code> (<strong>Proposed</strong>)</li><li><code>docs/mcp.md</code> (document <code>ui://</code> resources, extension capability, and fallback behavior)</li><li><code>pkg/server/mcp/README.md</code> (update <code>Overview</code>, <code>Interface</code>, <code>Invariants</code>, <code>Side Effects</code> per 6-section contract)</li><li><strong>Acceptance Criteria</strong>:</li><li>All <code>go test ./...</code>, <code>go vet ./...</code>, <code>task lint</code>, and <code>task build</code> checks pass.</li><li><code>docs/mcp.md</code> and <code>pkg/server/mcp/README.md</code> accurately reflect implemented symbols and invariants.</li></ul>
+<hr>
+<h2 id="8-testing-verification-plan">8. Testing &amp; Verification Plan</h2>
+<h3 id="8-1-automated-go-tests-pkg-server-mcp">8.1 Automated Go Tests (<code>pkg/server/mcp</code>)</h3>
+<p>Use the existing <code>newTestSession(t)</code> in-memory transport harness (<code>pkg/server/mcp/mcp_test.go:13-36</code>) plus HTTP/bridge checks:</p>
+<ol><li><strong>Capability Negotiation</strong>: Connect with <code>ClientOptions{Capabilities: ...}</code> advertising <code>io.modelcontextprotocol/ui</code>; verify <code>session.InitializeResult().Capabilities.Extensions[&quot;io.modelcontextprotocol/ui&quot;]</code> contains <code>mimeTypes: [&quot;text/html;profile=mcp-app&quot;]</code>.</li><li><strong>UI Resource Listing &amp; Content</strong>: Verify <code>ListResources</code> includes <code>ui://okf/{explorer,assembler,qa,skill}</code> (and <code>okf://graph.json</code> if added), <code>MIMEType == &quot;text/html;profile=mcp-app&quot;</code>, <code>_meta.ui.csp</code> has empty external domain lists, HTML contains zero external <code>https://</code> <code>&lt;script&gt;</code>/<code>&lt;link&gt;</code> tags, and payload size is <code>&lt; 2 MB</code> (well below <code>bridgeMaxMessageBytes</code>).</li><li><strong>Tool Metadata &amp; Backward Compatibility</strong>:</li></ol>
+<ul><li>Verify <code>ListTools</code> tools retain <code>ReadOnlyHint: true</code>, <code>IdempotentHint: true</code>, <code>DestructiveHint: false</code>, <code>OpenWorldHint: false</code>, and carry <code>_meta.ui.resourceUri</code>.</li><li>Connect a plain client without extension capabilities (<code>sdk.NewClient(..., nil)</code>) and verify all 6 tools return valid <code>TextContent</code> and <code>StructuredContent</code> (<code>TestMCPServer*</code> suite passes without regression).</li></ul>
+<ol><li><strong>Live Reload (<code>fsnotify</code>) &amp; Concurrency</strong>: Run <code>go test -race ./pkg/server/mcp/...</code> while triggering <code>reloadBundle()</code> concurrent with <code>ReadResource(&quot;ui://okf/explorer&quot;)</code> and <code>ReadResource(&quot;okf://graph.json&quot;)</code>.</li></ol>
+<h3 id="8-2-verification-commands">8.2 Verification Commands</h3>
+<p>Run from <code>/Users/abcubed3/okf-go/okf</code>:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-mcp-apps-plan-code-5" class="language-bash"># Unit &amp; integration tests (with race detector on MCP server)
+go test ./...
+go test -race ./pkg/server/mcp/...
+
+# Static analysis &amp; formatting
+go vet ./...
+gofmt -l .
+
+# Single-binary &amp; cross-platform static builds (CGO_ENABLED=0)
+task lint
+task build
+CGO_ENABLED=0 go build ./cmd/okf</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-mcp-apps-plan-code-5" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+<h3 id="8-3-manual-end-to-end-mcp-host-smoke-checklist">8.3 Manual End-to-End MCP Host Smoke Checklist</h3>
+<ol><li><strong>Stdio Host</strong>: Configure an MCP Apps-capable host (e.g., VS Code / Claude Desktop / Cursor) with <code>okf mcp --transport stdio --bundle ./testdata/bundles/v0_3-example</code>; call <code>list_concepts</code>, <code>assemble_context</code>, <code>ask_knowledge_base</code>, and <code>export_agent_skill</code>, confirming interactive iframe rendering, dark/light theme sync, node navigation, and <code>ui/update-model-context</code>.</li><li><strong>HTTP Transport</strong>: Start <code>okf mcp --transport http --port 8080 --bundle ./testdata/bundles/v0_3-example</code>, verify localhost CORS and Bearer token enforcement, and confirm <code>ui://</code> rendering works with zero browser console CSP errors.</li><li><strong>Remote Bridge</strong>: Verify <code>RunRemoteBridge</code> (<code>pkg/server/mcp/remote_bridge.go</code>) relays <code>resources/read</code> (<code>ui://okf/*</code>) and <code>tools/call</code> cleanly against a local/mock <code>/mcp/http</code> Streamable HTTP test server within the <code>bridgeMaxMessageBytes</code> (<code>10 MB</code>) frame limit in v1 (deferring live OKF Hub <code>okf mcp --remote &lt;org&gt;/&lt;bundle&gt;</code> end-to-end smoke testing until Hub MCP parity).</li><li><strong>Text-Only Client Fallback</strong>: Connect a non-UI MCP client (e.g., <code>mcp</code> CLI or text-only agent) and verify every tool response remains clean, complete Markdown/XML/JSON without HTML leakage.</li></ol>
+      </div>
+      <div class="docs-page-footer">
+        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
+        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
+      </div>
+    
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="footer-logo-icon" width="26" height="26">
+                <span class="footer-logo-text">OKFgo</span>
+                <span class="footer-copy">&copy; 2026 &bull; Apache 2.0 License</span>
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+                <a href="/docs/">Docs</a>
+                <a href="/docs/cli/">CLI Reference</a>
+                <a href="https://github.com/open-knowledge-format/open-knowledge-format" target="_blank" rel="noopener noreferrer">OKF Spec v0.3</a>
+            </div>
+        </div>
+    </footer>
+    <!-- Command-Palette Search Modal -->
+    <div class="search-modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="Search OKFgo documentation" hidden>
+        <div class="search-modal">
+            <div class="search-input-row">
+                <svg class="search-modal-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" class="search-input" id="search-modal-input" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
+                <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear search query" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <button type="button" class="search-esc-btn" id="search-esc-btn" aria-label="Close search">Esc</button>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+            <div class="search-modal-footer">
+                <div class="search-footer-hints">
+                    <span><kbd>↑↓</kbd> Navigate</span>
+                    <span><kbd>↵</kbd> Open</span>
+                    <span><kbd>Esc</kbd> Close</span>
+                </div>
+                <span class="search-result-count" id="search-result-count"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden>
+        <aside class="mobile-drawer" id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+            <div class="mobile-drawer-header">
+                <a href="/" class="logo-group">
+                    <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="28" height="28">
+                    <span class="logo-text">OKFgo</span>
+                </a>
+                <button class="icon-action-btn" id="mobile-drawer-close" type="button" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <nav class="mobile-drawer-nav" aria-label="Mobile Primary Navigation">
+                <a href="/#quickstart" class="mobile-nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="mobile-nav-link">How It Works</a>
+                <a href="/docs/cli/" class="mobile-nav-link">CLI Reference</a>
+                <a href="/docs/" class="mobile-nav-link">Docs</a>
+                <a href="/#integrations" class="mobile-nav-link">Integrations</a>
+                <a href="/#playground" class="mobile-nav-link">Playground</a>
+            </nav>
+            <div class="mobile-drawer-actions">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary mobile-drawer-btn">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary mobile-drawer-btn">Get Started</a>
+            </div>
+        </aside>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+</body>
+</html>

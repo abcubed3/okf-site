@@ -24,6 +24,7 @@ tasks:
           fi
         done
       - '[ -f ../okf/install.sh ] && cp ../okf/install.sh public/install.sh || true'
+      - node scripts/build-docs.mjs
 
   serve:
     desc: Run the site locally with instant reload on file edits (override via PORT=3000)
