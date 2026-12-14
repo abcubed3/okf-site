@@ -1,0 +1,705 @@
+[
+  {
+    "id": "docs-overview",
+    "type": "guide",
+    "group": "Guides",
+    "title": "OKFgo Documentation Overview",
+    "summary": "Documentation hub for the OKF CLI reference and in-depth guides.",
+    "headings": [
+      "Quick Access",
+      "CLI Command Reference",
+      "In-Depth Guides"
+    ],
+    "url": "/docs/",
+    "badge": "Docs"
+  },
+  {
+    "id": "docs-cli-index",
+    "type": "guide",
+    "group": "Guides",
+    "title": "CLI Command Reference Index",
+    "summary": "All 20 okf CLI subcommands grouped by workflow.",
+    "headings": [
+      "Core Workflow",
+      "Authoring & Validation",
+      "AI & Serving",
+      "Bundle Operations",
+      "OKF Hub"
+    ],
+    "url": "/docs/cli/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-init",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "init",
+    "aliases": [],
+    "title": "okf init [path] [flags]",
+    "summary": "Scaffold a new OKF v0.3 knowledge bundle from embedded templates",
+    "flags": [
+      "--template",
+      "--title",
+      "--description",
+      "--license",
+      "--with-config",
+      "--config-only",
+      "--with-gitignore",
+      "--force"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/init/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-lint",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "lint",
+    "aliases": [],
+    "title": "okf lint [path] [flags]",
+    "summary": "Validate an OKF knowledge bundle directory (defaults to '.')",
+    "flags": [
+      "--strict",
+      "--migrate-v03",
+      "--dry-run",
+      "--host",
+      "--api-key"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/lint/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-inspect",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "inspect",
+    "aliases": [],
+    "title": "okf inspect [flags] [path]",
+    "summary": "Inspect bundle summary metrics or filter concepts as JSON",
+    "flags": [
+      "--filter"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/inspect/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-harvest",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "harvest",
+    "aliases": [],
+    "title": "okf harvest <type> [flags]",
+    "summary": "Harvest metadata from db, openapi, proto, git, or web",
+    "flags": [
+      "--output",
+      "--dry-run",
+      "--force",
+      "--ai-enrich",
+      "--model",
+      "--api-key",
+      "--driver",
+      "--conn",
+      "--dataset",
+      "--schema",
+      "--spec",
+      "--path",
+      "--repo",
+      "--url",
+      "--depth"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/harvest/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-assemble",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "assemble",
+    "aliases": [],
+    "title": "okf assemble <concept-id> [flags]",
+    "summary": "Assemble dynamic context from a concept ID via BFS within token budgets",
+    "flags": [
+      "--bundle",
+      "--depth",
+      "--max-tokens",
+      "--token-encoding",
+      "--max-chars",
+      "--direction",
+      "--format",
+      "--monitor",
+      "--output -o",
+      "--copy",
+      "--remote"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/assemble/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-mcp",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "mcp",
+    "aliases": [
+      "server"
+    ],
+    "title": "okf mcp [flags]",
+    "summary": "Start the OKF MCP (Model Context Protocol) Server",
+    "flags": [
+      "--bundle",
+      "--transport",
+      "--bind",
+      "--port",
+      "--token",
+      "--remote",
+      "--host",
+      "--api-key",
+      "--otel-endpoint",
+      "--otel-protocol",
+      "--otel-service-name",
+      "--otel-insecure"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/mcp/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-skill",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "skill",
+    "aliases": [],
+    "title": "okf skill <subcommand> [flags]",
+    "summary": "Manage AI Agent Skills (export bundle to SKILL.md, install official skill)",
+    "flags": [
+      "--bundle",
+      "--output",
+      "--name",
+      "--desc",
+      "--tags",
+      "--types",
+      "--no-attestations",
+      "--dir",
+      "--platform"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/skill/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-agent",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "agent",
+    "aliases": [],
+    "title": "okf agent setup [flags]",
+    "summary": "Configure AI coding agents (install OKF skill and register MCP server)",
+    "flags": [
+      "--agent",
+      "--bundle",
+      "--remote",
+      "--scope",
+      "--server-name",
+      "--dry-run",
+      "--skill-only",
+      "--mcp-only",
+      "--no-backup"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/agent/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-ask",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "ask",
+    "aliases": [],
+    "title": "okf ask \"<question>\" [flags]",
+    "summary": "Ask grounded questions over the OKF knowledge graph",
+    "flags": [
+      "--bundle",
+      "--seed",
+      "--depth",
+      "--max-chars",
+      "--model",
+      "--api-key",
+      "--raw"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/ask/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-lsp",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "lsp",
+    "aliases": [],
+    "title": "okf lsp",
+    "summary": "Start the OKF Language Server Protocol implementation",
+    "flags": [],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/lsp/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-doc",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "doc",
+    "aliases": [],
+    "title": "okf doc [serve] [flags]",
+    "summary": "Compile or locally preview an OKF documentation portal with live reload",
+    "flags": [
+      "--bundle",
+      "--output",
+      "--serve",
+      "--host",
+      "--port",
+      "--no-open",
+      "--no-watch"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/doc/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-sync",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "sync",
+    "aliases": [],
+    "title": "okf sync [flags]",
+    "summary": "Start the bi-directional knowledge sync daemon",
+    "flags": [
+      "--bundle",
+      "--config",
+      "--daemon",
+      "--interval",
+      "--dry-run"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/sync/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-export",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "export",
+    "aliases": [],
+    "title": "okf export <type> [flags]",
+    "summary": "Export OKF bundles to other structured metadata formats",
+    "flags": [
+      "--bundle",
+      "--output"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/export/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-diff",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "diff",
+    "aliases": [],
+    "title": "okf diff <bundle-path-a> <bundle-path-b>",
+    "summary": "Compare two OKF bundles for drift",
+    "flags": [],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/diff/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-merge",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "merge",
+    "aliases": [],
+    "title": "okf merge <bundle-path-source> <bundle-path-target> [flags]",
+    "summary": "Merge two OKF bundles together",
+    "flags": [
+      "--strategy",
+      "--output"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/merge/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-auth",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "auth",
+    "aliases": [],
+    "title": "okf auth login [flags]",
+    "summary": "Login to the OKF Hub and save API Key locally",
+    "flags": [
+      "--token"
+    ],
+    "headings": [
+      "Usage",
+      "Subcommands",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/auth/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-publish",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "publish",
+    "aliases": [],
+    "title": "okf publish [path] [flags]",
+    "summary": "Publish an OKF bundle to the Hub",
+    "flags": [
+      "--id",
+      "--host",
+      "--api-key"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/publish/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-push",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "push",
+    "aliases": [],
+    "title": "okf push [path] [flags]",
+    "summary": "Push incremental updates to an OKF bundle",
+    "flags": [
+      "--id",
+      "--host",
+      "--api-key"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/push/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-pull",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "pull",
+    "aliases": [],
+    "title": "okf pull <uri> [flags]",
+    "summary": "Pull an OKF bundle from the Hub",
+    "flags": [
+      "--host",
+      "--api-key"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/pull/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "cli-search",
+    "type": "cli",
+    "group": "CLI Commands",
+    "command": "search",
+    "aliases": [],
+    "title": "okf search [query] [flags]",
+    "summary": "Search public and private OKF bundles on the Hub",
+    "flags": [
+      "--tag",
+      "--host",
+      "--api-key"
+    ],
+    "headings": [
+      "Usage",
+      "Flags",
+      "Examples"
+    ],
+    "url": "/docs/cli/search/",
+    "badge": "Docs / CLI"
+  },
+  {
+    "id": "guide-harvesting",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Harvesting Data Guide",
+    "summary": "Extract metadata from Postgres, MySQL, BigQuery, Spanner, OpenAPI, Protobuf, Git, and web docs.",
+    "headings": [
+      "Database Harvesting",
+      "Git Harvesting",
+      "Web Crawler",
+      "OpenAPI Specification",
+      "Protobuf Schemas"
+    ],
+    "url": "/docs/guides/harvesting/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-assembly",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Context Assembly Guide",
+    "summary": "Assemble deterministic BFS context and configure token-budget controls for AI agents.",
+    "headings": [
+      "How the Graph Is Built",
+      "Traversal and Defaults",
+      "Example"
+    ],
+    "url": "/docs/guides/assembly/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-mcp",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Model Context Protocol (MCP) Guide",
+    "summary": "Serve your OKF bundle to MCP clients over Standard I/O or Streamable HTTP.",
+    "headings": [
+      "Quick Agent Setup",
+      "Running the MCP Server Manually",
+      "Capabilities",
+      "Tools",
+      "Resources",
+      "MCP Apps Interactive UI (io.modelcontextprotocol/ui)",
+      "Prompt"
+    ],
+    "url": "/docs/guides/mcp/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-inspect",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Inspecting Bundles Guide",
+    "summary": "CLI reference for okf inspect summary metrics, trust tiers, and metadata filtering.",
+    "headings": [
+      "Usage",
+      "Flags",
+      "Supported Filters",
+      "Parameterized Filters (name=value)",
+      "Bare-Name Boolean Filters (name)",
+      "Output Format",
+      "Output Shapes",
+      "Summary Mode",
+      "Filter Mode",
+      "Semantics & Notes"
+    ],
+    "url": "/docs/guides/inspect/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-authentication",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Authentication Guide",
+    "summary": "Authenticate with Google Cloud services like BigQuery and Cloud Spanner.",
+    "headings": [
+      "BigQuery",
+      "Cloud Spanner",
+      "Recommended Authentication Approaches",
+      "1. Local Development (Developer Workstation)",
+      "2. CI/CD Pipelines (e.g., GitHub Actions)",
+      "3. Google Cloud Compute Environments",
+      "4. Legacy Environments (JSON Keys)"
+    ],
+    "url": "/docs/guides/authentication/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-marketplace-publishing",
+    "type": "guide",
+    "group": "Guides",
+    "title": "Marketplace Publishing Guide",
+    "summary": "Publish okf lint to GitHub Marketplace and GitLab CI/CD Catalog.",
+    "headings": [
+      "🐙 1. GitHub Marketplace Publishing Guide",
+      "Prerequisites",
+      "Step 1: Draft a New Release on GitHub",
+      "Step 2: Enable GitHub Marketplace Checkbox",
+      "Step 3: Publish Release",
+      "Step 4: Maintain Major Version Floating Tags (v1)",
+      "🦊 2. GitLab CI/CD Catalog Publishing Guide",
+      "Component Structure Overview",
+      "Step 1: Enable CI/CD Catalog Setting in GitLab",
+      "Step 2: Tag a Semantic Version Release",
+      "Step 3: Verify in GitLab CI/CD Catalog",
+      "💡 Summary of User Usage"
+    ],
+    "url": "/docs/guides/marketplace-publishing/",
+    "badge": "Guide"
+  },
+  {
+    "id": "guide-mcp-apps-plan",
+    "type": "guide",
+    "group": "Guides",
+    "title": "MCP Apps Interactive UI Plan",
+    "summary": "Architecture and implementation plan for interactive UI extensions alongside OKF MCP tools.",
+    "headings": [
+      "1. Specification Grounding & Scope",
+      "1.1 Spec Provenance (Workspace Reality)",
+      "1.2 In-Scope (Read-Only v1) vs. Deferred Work",
+      "2. Protocol & Architecture Overview",
+      "2.1 SDK Readiness & Capability Negotiation (go-sdk v1.8.0)",
+      "2.2 ui:// Resources, Tool _meta.ui, and Host-View Bridge",
+      "2.3 Graceful Fallback for Text-Only MCP Hosts",
+      "2.4 Transport Parity & fsnotify Live Reload",
+      "3. Concrete User Workflows Mapped to Existing okf Capabilities",
+      "3.1 Workflow 1: Knowledge Graph Explorer & Concept Inspector (ui://okf/explorer)",
+      "3.2 Workflow 2: Context Assembly Playground & Token Budget Simulator (ui://okf/assembler)",
+      "3.3 Workflow 3: Grounded Q&A & Attested Computation Inspector (ui://okf/qa)"
+    ],
+    "url": "/docs/guides/mcp-apps-plan/",
+    "badge": "Guide"
+  },
+  {
+    "id": "section-quickstart",
+    "type": "section",
+    "group": "Sections",
+    "title": "Quickstart — Adopt in 3 commands",
+    "summary": "Harvest or author, validate links and trust, and connect OKF to AI agents in 60 seconds.",
+    "headings": [
+      "Harvest or author",
+      "Validate links & trust",
+      "Give it to AI agents"
+    ],
+    "url": "/#quickstart",
+    "badge": "Home"
+  },
+  {
+    "id": "section-how-it-works",
+    "type": "section",
+    "group": "Sections",
+    "title": "How OKF Works — Plain Markdown & BFS Graph",
+    "summary": "Git-native Markdown concepts connected by standard links with deterministic BFS context assembly.",
+    "headings": [
+      "Auto-Harvest Sources",
+      "Trust & Governance (v0.3)",
+      "MCP & Agent Skills",
+      "Fast Go Tooling"
+    ],
+    "url": "/#how-it-works",
+    "badge": "Home"
+  },
+  {
+    "id": "section-cli",
+    "type": "section",
+    "group": "Sections",
+    "title": "CLI Preview — Interactive Terminal",
+    "summary": "Preview okf harvest, okf lint, okf skill, okf mcp, and okf ask in the browser.",
+    "headings": [
+      "Explore the CLI"
+    ],
+    "url": "/#cli",
+    "badge": "Home"
+  },
+  {
+    "id": "section-integrations",
+    "type": "section",
+    "group": "Sections",
+    "title": "Integrations — MCP, Skills, CI & Docker",
+    "summary": "Copy-paste configuration for mcp.json, Agent Skills, GitHub Actions CI, and Docker HTTP MCP.",
+    "headings": [
+      "MCP Client (mcp.json)",
+      "Agent Skills",
+      "GitHub Actions CI",
+      "Docker (HTTP MCP)"
+    ],
+    "url": "/#integrations",
+    "badge": "Home"
+  },
+  {
+    "id": "section-playground",
+    "type": "section",
+    "group": "Sections",
+    "title": "Interactive Concept Parser Playground",
+    "summary": "Edit YAML frontmatter and Markdown live to test OKF v0.3 validation, trust tiers, and links.",
+    "headings": [
+      "Markdown Editor (OKF v0.3)",
+      "Parsed Concept Summary"
+    ],
+    "url": "/#playground",
+    "badge": "Home"
+  }
+]

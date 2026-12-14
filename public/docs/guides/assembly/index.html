@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Context Assembly Guide | OKFgo Docs</title>
+    <meta name="description" content="Assemble deterministic BFS context and configure token-budget controls for AI agents.">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+
+    <link rel="stylesheet" href="/style.css">
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light' || (!savedTheme && window.matchMedia('(prefers-color-scheme: light)').matches)) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-container">
+            <a href="/" class="logo-group" aria-label="OKF-go Home">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="32" height="32">
+                <span class="logo-text">OKFgo</span>
+            </a>
+
+            <nav class="site-nav" aria-label="Main Navigation">
+                <a href="/#quickstart" class="nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="nav-link">How It Works</a>
+                <a href="/docs/cli/" class="nav-link">CLI</a>
+                <a href="/docs/" class="nav-link active">Docs</a>
+                <a href="/#integrations" class="nav-link">Integrations</a>
+                <a href="/#playground" class="nav-link">Playground</a>
+            </nav>
+
+            <div class="header-actions">
+                <button class="search-trigger-btn" id="open-search-btn" type="button" aria-label="Search documentation and CLI commands (Cmd+K)">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <span class="search-trigger-label">Search...</span>
+                    <kbd class="search-kbd" data-search-kbd>⌘K</kbd>
+                </button>
+                <button class="icon-action-btn mobile-search-btn" id="mobile-search-btn" type="button" aria-label="Open search">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+                <button class="theme-toggle-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">
+                    <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary github-btn" id="github-link">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary header-cta" id="header-cta-install">Get Started</a>
+                <button class="icon-action-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="docs-main">
+        <div class="docs-layout">
+            <aside class="docs-sidebar" aria-label="Documentation Navigation">
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Getting Started</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/" class="docs-sidebar-link">Overview</a></li>
+            <li><a href="/docs/cli/" class="docs-sidebar-link">CLI Reference (20)</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Guides</div>
+        <ul class="docs-sidebar-list">
+            <li><a href="/docs/guides/harvesting/" class="docs-sidebar-link">Harvesting Data</a></li>
+<li><a href="/docs/guides/assembly/" class="docs-sidebar-link active">Context Assembly</a></li>
+<li><a href="/docs/guides/mcp/" class="docs-sidebar-link">Model Context Protocol (MCP)</a></li>
+<li><a href="/docs/guides/inspect/" class="docs-sidebar-link">Inspecting Bundles</a></li>
+<li><a href="/docs/guides/authentication/" class="docs-sidebar-link">Authentication</a></li>
+<li><a href="/docs/guides/marketplace-publishing/" class="docs-sidebar-link">Marketplace Publishing</a></li>
+<li><a href="/docs/guides/mcp-apps-plan/" class="docs-sidebar-link">MCP Apps Interactive UI Plan</a></li>
+        </ul>
+    </div>
+    <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">CLI Commands</div>
+        <ul class="docs-sidebar-list docs-sidebar-cli-list">
+            <li><a href="/docs/cli/init/" class="docs-sidebar-link"><code>okf init</code></a></li>
+<li><a href="/docs/cli/lint/" class="docs-sidebar-link"><code>okf lint</code></a></li>
+<li><a href="/docs/cli/inspect/" class="docs-sidebar-link"><code>okf inspect</code></a></li>
+<li><a href="/docs/cli/harvest/" class="docs-sidebar-link"><code>okf harvest</code></a></li>
+<li><a href="/docs/cli/assemble/" class="docs-sidebar-link"><code>okf assemble</code></a></li>
+<li><a href="/docs/cli/mcp/" class="docs-sidebar-link"><code>okf mcp</code></a></li>
+<li><a href="/docs/cli/skill/" class="docs-sidebar-link"><code>okf skill</code></a></li>
+<li><a href="/docs/cli/agent/" class="docs-sidebar-link"><code>okf agent</code></a></li>
+<li><a href="/docs/cli/ask/" class="docs-sidebar-link"><code>okf ask</code></a></li>
+<li><a href="/docs/cli/lsp/" class="docs-sidebar-link"><code>okf lsp</code></a></li>
+<li><a href="/docs/cli/doc/" class="docs-sidebar-link"><code>okf doc</code></a></li>
+<li><a href="/docs/cli/sync/" class="docs-sidebar-link"><code>okf sync</code></a></li>
+<li><a href="/docs/cli/export/" class="docs-sidebar-link"><code>okf export</code></a></li>
+<li><a href="/docs/cli/diff/" class="docs-sidebar-link"><code>okf diff</code></a></li>
+<li><a href="/docs/cli/merge/" class="docs-sidebar-link"><code>okf merge</code></a></li>
+<li><a href="/docs/cli/auth/" class="docs-sidebar-link"><code>okf auth</code></a></li>
+<li><a href="/docs/cli/publish/" class="docs-sidebar-link"><code>okf publish</code></a></li>
+<li><a href="/docs/cli/push/" class="docs-sidebar-link"><code>okf push</code></a></li>
+<li><a href="/docs/cli/pull/" class="docs-sidebar-link"><code>okf pull</code></a></li>
+<li><a href="/docs/cli/search/" class="docs-sidebar-link"><code>okf search</code></a></li>
+        </ul>
+    </div>
+</aside>
+            <article class="docs-content">
+                
+      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span>
+        <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
+        <span>Context Assembly Guide</span>
+      </nav>
+      <div class="docs-prose">
+        <h1 id="context-assembly">Context Assembly</h1>
+<p>After harvesting metadata into an OKF bundle, you can assemble related concepts into context for large language models (LLMs) and AI agents. <code>okf</code> builds a graph from the bundle; during <code>okf ask</code> or <code>okf assemble</code>, it selects a starting concept and traverses related concepts deterministically.</p>
+<h2 id="how-the-graph-is-built">How the Graph Is Built</h2>
+<p>OKF concepts are connected via markdown links (e.g., a Database Table links to its Database Schema, which links to its Project). When an LLM asks a question about a specific concept, it often needs the surrounding context.</p>
+<p><code>assembly.BuildGraph</code> creates one node for each concept in the bundle. For concepts without parse errors, it extracts internal links from Markdown bodies using Goldmark&#39;s AST parser, and also reads each concept&#39;s <code>superseded_by</code> frontmatter value as a link. A resolved link becomes a directed edge from the source concept to its target.</p>
+<p>External URLs and URI schemes, fragment-only links, links that escape the bundle, links to concepts not in the bundle, and self-links are excluded. Duplicate links from the same concept are recorded once. Each accepted outbound edge is also represented as an inbound edge on its target, so assembly can traverse outbound, inbound, or both directions.</p>
+<h2 id="traversal-and-defaults">Traversal and Defaults</h2>
+<p>Assembly uses breadth-first search (BFS), starting with the selected concept at depth zero. The default <code>MaxDepth</code> is <code>2</code>, meaning it can include concepts up to two graph edges away. The default direction is bidirectional. Since <code>superseded_by</code> is included as an ordinary graph edge, it is traversed according to this same direction and <code>MaxDepth</code>.</p>
+<p>The default options from <code>assembly.DefaultOptions()</code> are:</p>
+<div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>MaxDepth</code></td><td>2</td><td>Maximum graph-edge distance from the start concept</td></tr><tr><td><code>MaxHops</code></td><td>8</td><td>Maximum <code>superseded_by</code> links followed when resolving an AI query&#39;s seed concept</td></tr><tr><td><code>MaxCharacters</code></td><td>16,000</td><td>Maximum assembled character budget</td></tr><tr><td><code>MaxTokens</code></td><td>4,000</td><td>Estimated token budget</td></tr><tr><td><code>Direction</code></td><td><code>bidirectional</code></td><td>Follow inbound and outbound graph edges</td></tr><tr><td><code>Format</code></td><td><code>xml</code></td><td>Serialize the assembled concepts as XML</td></tr></tbody></table></div>
+<p><code>MaxHops</code> and <code>MaxDepth</code> are separate limits. In AI query flows, a deprecated seed concept is followed through up to eight <code>superseded_by</code> links before graph assembly; this does not increase or replace the graph traversal depth. The validator uses the same default hop count but expands its cycle-detection walk to cover the bundle&#39;s concept count, so eight is not a hard cap for validator cycle checks. The <code>okf assemble</code> command starts from the requested concept ID directly and uses <code>--depth</code> for graph traversal.</p>
+<p>Budgets are checked against each formatted concept payload; the outer XML <code>&lt;context&gt;</code> wrapper is not counted. Tokens are estimated at roughly one token per four characters. Assembly stops when adding the next concept would exceed either active budget; it does not skip that concept and continue looking for smaller ones. Set <code>MaxCharacters</code> or <code>MaxTokens</code> to <code>0</code> to disable that respective budget. The CLI&#39;s <code>--max-chars</code> default is <code>16000</code>, and its token budget is derived as <code>max-chars / 4</code>.</p>
+<h2 id="example">Example</h2>
+<p>Assemble context for a specific table up to 10,000 characters:</p>
+<div class="code-block-container docs-code-block">
+  <pre><code id="guide-assembly-code-1" class="language-bash"># Assemble context for a specific table up to 10,000 characters
+okf assemble tables/users \
+  --bundle ./okf-bundle \
+  --max-chars 10000 \
+  --format xml</code></pre>
+  <button class="btn-copy" type="button" data-copy-target="guide-assembly-code-1" aria-label="Copy code snippet">
+    <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+    <span class="copy-text">Copy</span>
+  </button>
+</div>
+      </div>
+      <div class="docs-page-footer">
+        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
+        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
+      </div>
+    
+            </article>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <img src="/favicon.svg" alt="OKF-go Logo" class="footer-logo-icon" width="26" height="26">
+                <span class="footer-logo-text">OKFgo</span>
+                <span class="footer-copy">&copy; 2026 &bull; Apache 2.0 License</span>
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+                <a href="/docs/">Docs</a>
+                <a href="/docs/cli/">CLI Reference</a>
+                <a href="https://github.com/open-knowledge-format/open-knowledge-format" target="_blank" rel="noopener noreferrer">OKF Spec v0.3</a>
+            </div>
+        </div>
+    </footer>
+    <!-- Command-Palette Search Modal -->
+    <div class="search-modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="Search OKFgo documentation" hidden>
+        <div class="search-modal">
+            <div class="search-input-row">
+                <svg class="search-modal-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" class="search-input" id="search-modal-input" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
+                <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear search query" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <button type="button" class="search-esc-btn" id="search-esc-btn" aria-label="Close search">Esc</button>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+            <div class="search-modal-footer">
+                <div class="search-footer-hints">
+                    <span><kbd>↑↓</kbd> Navigate</span>
+                    <span><kbd>↵</kbd> Open</span>
+                    <span><kbd>Esc</kbd> Close</span>
+                </div>
+                <span class="search-result-count" id="search-result-count"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden>
+        <aside class="mobile-drawer" id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+            <div class="mobile-drawer-header">
+                <a href="/" class="logo-group">
+                    <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="28" height="28">
+                    <span class="logo-text">OKFgo</span>
+                </a>
+                <button class="icon-action-btn" id="mobile-drawer-close" type="button" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <nav class="mobile-drawer-nav" aria-label="Mobile Primary Navigation">
+                <a href="/#quickstart" class="mobile-nav-link">Quickstart</a>
+                <a href="/#how-it-works" class="mobile-nav-link">How It Works</a>
+                <a href="/docs/cli/" class="mobile-nav-link">CLI Reference</a>
+                <a href="/docs/" class="mobile-nav-link">Docs</a>
+                <a href="/#integrations" class="mobile-nav-link">Integrations</a>
+                <a href="/#playground" class="mobile-nav-link">Playground</a>
+            </nav>
+            <div class="mobile-drawer-actions">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary mobile-drawer-btn">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="/#quickstart" class="btn btn-primary mobile-drawer-btn">Get Started</a>
+            </div>
+        </aside>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+</body>
+</html>
