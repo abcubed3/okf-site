@@ -49,6 +49,66 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
+    // 0b. MOBILE NAVIGATION DISCLOSURE
+    const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
+    const siteNav = document.getElementById('site-nav');
+    const siteHeader = document.querySelector('.site-header');
+
+    if (mobileMenuToggle && siteNav) {
+        const setMenuOpen = (isOpen, { restoreFocus = false } = {}) => {
+            mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+            mobileMenuToggle.setAttribute(
+                'aria-label',
+                isOpen ? 'Close navigation menu' : 'Open navigation menu'
+            );
+            siteNav.classList.toggle('is-open', isOpen);
+            if (!isOpen && restoreFocus) {
+                mobileMenuToggle.focus();
+            }
+        };
+
+        mobileMenuToggle.addEventListener('click', () => {
+            const isExpanded = mobileMenuToggle.getAttribute('aria-expanded') === 'true';
+            setMenuOpen(!isExpanded);
+        });
+
+        siteNav.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                if (mobileMenuToggle.getAttribute('aria-expanded') === 'true') {
+                    setMenuOpen(false);
+                }
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (mobileMenuToggle.getAttribute('aria-expanded') !== 'true') return;
+            if (siteHeader && !siteHeader.contains(e.target)) {
+                setMenuOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (mobileMenuToggle.getAttribute('aria-expanded') === 'true') {
+                e.preventDefault();
+                setMenuOpen(false, { restoreFocus: true });
+            }
+        });
+
+        const desktopMediaQuery = window.matchMedia('(min-width: 769px)');
+        const handleViewportChange = (e) => {
+            if (e.matches && mobileMenuToggle.getAttribute('aria-expanded') === 'true') {
+                setMenuOpen(false);
+            }
+        };
+
+        if (typeof desktopMediaQuery.addEventListener === 'function') {
+            desktopMediaQuery.addEventListener('change', handleViewportChange);
+        } else if (typeof desktopMediaQuery.addListener === 'function') {
+            desktopMediaQuery.addListener(handleViewportChange);
+        }
+    }
+
     // 1. COPY TO CLIPBOARD HANDLER
     const copyButtons = document.querySelectorAll('.btn-copy');
     copyButtons.forEach(button => {
