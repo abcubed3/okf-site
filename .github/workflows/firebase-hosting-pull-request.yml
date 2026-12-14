@@ -13,10 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Stage static site assets
+      - name: Stage static site and WASM assets
         run: |
-          mkdir -p public
-          cp -r index.html style.css app.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          mkdir -p public public/wasm
+          cp -r index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          cp -r wasm/* public/wasm/ 2>/dev/null || true
 
       - name: Test installer fetch script
         run: sh ./scripts/test-fetch-install.sh
