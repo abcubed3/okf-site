@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
-import { parseConceptMarkdown } from "./okf-parser.js";
+import { evaluateTrust } from "./okf-parser.js";
 
 // ==========================================
 // OKF-go CLI Homepage Interactive Logic
@@ -519,7 +519,7 @@ jobs:
                     nodes[4].state = 'completed';
                     edges[1].state = 'traversed';
                     edges[3].state = 'traversed';
-                    if (bfsStatus) bfsStatus.textContent = 'Assembled 5 linked concepts (12,430 chars) in 38µs.';
+                    if (bfsStatus) bfsStatus.textContent = 'Assembled 5 linked concepts (3,108 tokens · 12,430 chars) in 38µs.';
                     setStepState(2, 'completed');
 
                     setTimeout(() => {
@@ -543,9 +543,35 @@ jobs:
         });
     }
 
-    // 6. LIVE CONCEPT PARSER PLAYGROUND
+    // 6. LIVE CONCEPT PARSER PLAYGROUND (WASM WORKER + HEURISTIC FALLBACK)
+    const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
+    const templateSelect = document.getElementById('template-select');
+    const encodingSelect = document.getElementById('encoding-select');
+    const resetBtn = document.getElementById('reset-btn');
+    const engineStatusPill = document.getElementById('engine-status-pill');
+    const engineStatusText = document.getElementById('engine-status-text');
+    const copyOutputBtn = document.getElementById('copy-output-btn');
+    const downloadOutputBtn = document.getElementById('download-output-btn');
+    const shareUrlBtn = document.getElementById('share-url-btn');
+    const copyCliBtn = document.getElementById('copy-cli-btn');
+    const formatSwitcher = document.getElementById('format-switcher');
+    const formatTabs = formatSwitcher ? Array.from(formatSwitcher.querySelectorAll('[role="tab"]')) : [];
+
+    const tokFmEl = document.getElementById('tok-fm');
+    const tokBodyEl = document.getElementById('tok-body');
+    const tokTotalEl = document.getElementById('tok-total');
+    const tokProgressbar = document.getElementById('tok-progressbar');
+    const tokBarFm = document.getElementById('tok-bar-fm');
+    const tokBarBody = document.getElementById('tok-bar-body');
+    const diagnosticsBanner = document.getElementById('playground-diagnostics');
+    const parsedOutputContainer = document.getElementById('parsed-output-container');
+
+    const viewSummary = document.getElementById('view-summary');
+    const viewXml = document.getElementById('view-xml');
+    const viewMarkdown = document.getElementById('view-markdown');
+
     const outId = document.getElementById('out-id');
     const outVersion = document.getElementById('out-version');
     const outType = document.getElementById('out-type');
@@ -559,6 +585,189 @@ jobs:
     const outSources = document.getElementById('out-sources');
     const outLinks = document.getElementById('out-links');
     const outBody = document.getElementById('out-body');
+    const outXml = document.getElementById('out-xml');
+    const outMarkdown = document.getElementById('out-markdown');
+
+    const DEFAULT_MAX_TOKENS = 4000;
+    const MAX_SHARE_HASH_BYTES = 8192;
+    const WASM_TIMEOUT_MS = 5000;
+    const WASM_ASSET_VERSION = '0.3.0';
+
+    const PLAYGROUND_TEMPLATES = {
+        metric: playgroundTextarea ? playgroundTextarea.value : '',
+        table: `---
+type: "PostgreSQL Table"
+title: "Customer Subscriptions"
+description: "Canonical billing state for active, trialing, and canceled customer plans."
+resource: "public.subscriptions"
+tags: [billing, postgres, core]
+status: "stable"
+stale_after: "2027-03-01T00:00:00Z"
+
+sources:
+  - id: "billing-ddl"
+    resource: "https://github.com/acme/billing/blob/main/migrations/001_subscriptions.sql"
+    title: "Subscriptions DDL Migration"
+
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-10T09:00:00Z"
+
+verified:
+  - by: "human:staff-db-eng@company.com"
+    at: "2026-08-10T10:30:00Z"
+---
+
+# Customer Subscriptions
+
+Stores one row per active or historical subscription contract.[^billing-ddl]
+Joined by [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) and [Users](/tables/users.md).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| \`id\` | \`uuid\` | Primary key |
+| \`account_id\` | \`uuid\` | Foreign key to \`public.accounts\` |
+| \`mrr_cents\` | \`bigint\` | Normalized monthly amount in USD cents |
+| \`status\` | \`text\` | \`trialing\`, \`active\`, \`past_due\`, \`canceled\` |
+
+[^billing-ddl]: Subscriptions DDL Migration
+`,
+        api: `---
+type: "API Endpoint"
+title: "POST /v1/invoices/preview"
+description: "Computes prorated invoice line items before committing a plan upgrade."
+resource: "POST /v1/invoices/preview"
+tags: [api, billing, rest]
+status: "stable"
+stale_after: "2027-02-15T00:00:00Z"
+
+sources:
+  - id: "openapi-spec"
+    resource: "https://api.company.com/openapi/v1/billing.yaml"
+    title: "Billing OpenAPI v1 Specification"
+
+generated:
+  by: "okf-harvester/v0.3"
+  at: "2026-08-12T14:00:00Z"
+
+verified:
+  - by: "process:openapi-ci-validator"
+    at: "2026-08-12T14:05:00Z"
+---
+
+# POST /v1/invoices/preview
+
+Returns a deterministic preview of upcoming charges without mutating [Customer Subscriptions](/tables/customer_subscriptions.md).[^openapi-spec]
+
+## Request Parameters
+
+- \`subscription_id\` (string, required): Target subscription UUID.
+- \`price_id\` (string, required): New Stripe/internal price identifier.
+- \`proration_behavior\` (string, optional): Defaults to \`create_prorations\`.
+
+[^openapi-spec]: Billing OpenAPI v1 Specification
+`,
+        playbook: `---
+type: "Playbook"
+title: "Billing Webhook Lag Mitigation"
+description: "Incident response runbook for Stripe webhook queue lag exceeding 5 minutes."
+resource: "runbooks/billing-webhook-lag"
+tags: [incident, sre, billing]
+status: "stable"
+stale_after: "2027-01-15T00:00:00Z"
+
+sources:
+  - id: "postmortem-241"
+    resource: "https://internal.company.com/incidents/inc-241"
+    title: "INC-241 Webhook Queue Saturation Postmortem"
+
+verified:
+  - by: "human:oncall-sre@company.com"
+    at: "2026-08-15T16:40:00Z"
+---
+
+# Billing Webhook Lag Mitigation
+
+Follow these steps when \`billing_webhook_consumer_lag_seconds > 300\`.[^postmortem-241]
+
+1. Inspect dead-letter volume and database locks on [Customer Subscriptions](/tables/customer_subscriptions.md).
+2. Scale \`billing-webhook-worker\` replicas from 4 to 12.
+3. Reconcile missed events via [MRR Query](/attestations/mrr_query.md).
+
+[^postmortem-241]: INC-241 Webhook Queue Saturation Postmortem
+`,
+        attested_computation: `---
+type: "Attested Computation"
+title: "Monthly Recurring Revenue SQL Query"
+description: "Sanctioned read-only SQL query calculating active MRR in USD."
+resource: "analytics.mrr_daily"
+runtime: "postgres"
+tags: [sql, attested, finance]
+status: "stable"
+stale_after: "2027-01-01T00:00:00Z"
+parameters:
+  - name: "as_of_date"
+    type: "date"
+    required: true
+executor:
+  resource: "executors/postgres-readonly.sh"
+  receipt: ["row_count", "sha256_result"]
+attester:
+  resource: "attesters/mrr_reconcile.py"
+
+sources:
+  - id: "finance-close"
+    resource: "https://docs.company.com/finance/mrr-policy"
+    title: "Finance MRR Recognition Policy"
+
+verified:
+  - by: "human:vp-finance-data@company.com"
+    at: "2026-08-18T11:00:00Z"
+---
+
+# Computation
+
+\`\`\`sql
+SELECT
+  date_trunc('month', $1::date) AS revenue_month,
+  SUM(mrr_cents) / 100.0 AS total_mrr_usd
+FROM public.subscriptions
+WHERE status = 'active';
+\`\`\`
+
+Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_mrr.md) against [Customer Subscriptions](/tables/customer_subscriptions.md).[^finance-close]
+
+[^finance-close]: Finance MRR Recognition Policy
+`,
+    };
+
+    const state = {
+        activeView: 'summary',
+        encoding: encodingSelect ? encodingSelect.value : 'o200k_base',
+        engineMode: 'idle', // 'idle' | 'loading' | 'wasm' | 'fallback'
+        lastValidResult: null,
+        latestResult: null,
+        worker: null,
+        workerReady: false,
+        workerInitTimer: null,
+        pendingReqId: 0,
+        pendingTimers: new Map(),
+        debounceTimer: null,
+    };
+
+    function setEngineStatus(mode, text) {
+        state.engineMode = mode;
+        if (!engineStatusPill || !engineStatusText) return;
+        engineStatusPill.classList.remove('engine-wasm', 'engine-loading', 'engine-fallback');
+        if (mode === 'wasm') {
+            engineStatusPill.classList.add('engine-wasm');
+        } else if (mode === 'fallback') {
+            engineStatusPill.classList.add('engine-fallback');
+        } else {
+            engineStatusPill.classList.add('engine-loading');
+        }
+        engineStatusText.textContent = text;
+    }
 
     function setParserStatus(type, message) {
         if (!parserStatus) return;
@@ -567,39 +776,406 @@ jobs:
         parserStatus.textContent = message;
     }
 
-    function clearParsedUI() {
-        [outId, outVersion, outType, outTitle, outDesc, outStatus, outStale, outVerified, outResource].forEach(el => {
-            if (el) el.textContent = '—';
-        });
-        [outTags, outSources, outLinks].forEach(el => {
-            if (el) el.innerHTML = '';
-        });
+    function utf8ByteLength(str) {
+        return new TextEncoder().encode(str || '').length;
     }
 
-    function parseEditorInput() {
-        const parsed = parseConceptMarkdown(playgroundTextarea.value);
+    function heuristicTokens(str) {
+        return Math.floor(utf8ByteLength(str) / 4);
+    }
 
-        setParserStatus(parsed.statusType, parsed.statusMessage);
-        if (!parsed.ok) {
-            clearParsedUI();
-            if (outBody) outBody.textContent = parsed.bodyText;
+    function escapeXml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function buildFallbackXML(conceptId, fm, fmRaw, body) {
+        const lines = ['<context>', `<concept id="${escapeXml(conceptId)}">`];
+        if (fm.type) lines.push(`  <type>${escapeXml(fm.type)}</type>`);
+        if (fm.title) lines.push(`  <title>${escapeXml(fm.title)}</title>`);
+        if (fm.description) lines.push(`  <description>${escapeXml(fm.description)}</description>`);
+        lines.push('  <metadata>');
+        (fmRaw || '').trim().split(/\r?\n/).forEach(l => lines.push(`    ${l}`));
+        lines.push('  </metadata>');
+        lines.push('  <body>');
+        lines.push(escapeXml(body));
+        lines.push('  </body>');
+        lines.push('</concept>', '</context>\n');
+        return lines.join('\n');
+    }
+
+    function buildFallbackMarkdown(conceptId, fm, fmRaw, body) {
+        const lines = [`# Concept: ${conceptId}`];
+        if (fm.type) lines.push(`- **Type:** ${fm.type}`);
+        if (fm.title) lines.push(`- **Title:** ${fm.title}`);
+        if (fm.description) lines.push(`- **Description:** ${fm.description}`);
+        lines.push('', '## Metadata', '```yaml', (fmRaw || '').trim(), '```', '', '## Body', body, '', '---', '');
+        return lines.join('\n');
+    }
+
+    function parseHeuristic(content, encoding) {
+        const rawBytes = utf8ByteLength(content);
+        const diagnostics = [];
+
+        if (rawBytes > 256 * 1024) {
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                diagnostics: [{
+                    severity: 'error',
+                    line: 1,
+                    message: `input size ${rawBytes} bytes exceeds the 262144-byte (256 KB) playground limit`,
+                    hint: 'Trim the document below 256 KB or inspect large bundles locally with the okf CLI.',
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: 0,
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
+        }
+
+        const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/);
+        if (!fmMatch) {
+            const startsFence = /^---\r?\n/.test(content);
+            return {
+                ok: false,
+                engine: 'heuristic',
+                encoding: 'heuristic',
+                hasFrontmatter: startsFence,
+                body: content,
+                diagnostics: [{
+                    severity: 'error',
+                    line: startsFence ? content.split(/\r?\n/).length : 1,
+                    message: startsFence
+                        ? "unclosed frontmatter '---' fence"
+                        : "missing YAML frontmatter block enclosed in '---' fences",
+                    hint: startsFence
+                        ? "Add a closing '---' line after your YAML frontmatter block."
+                        : "Start line 1 with '---', add frontmatter fields including 'type', and close with '---'.",
+                }],
+                tokens: {
+                    frontmatter: 0,
+                    body: heuristicTokens(content),
+                    rawTotal: heuristicTokens(content),
+                    xmlTotal: 0,
+                    markdownTotal: 0,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                    encoding: 'heuristic',
+                },
+                formats: { xml: '', markdown: '' },
+            };
+        }
+
+        const fmRaw = fmMatch[1];
+        const bodyRaw = fmMatch[2] || '';
+        const fm = {};
+        const tagsList = [];
+        const sourcesList = [];
+        const verifiedEntries = [];
+        let currentVerified = null;
+        let generatedAt = null;
+        let section = '';
+
+        fmRaw.split(/\r?\n/).forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#')) return;
+            if (trimmed.startsWith('tags:')) {
+                section = 'tags';
+            } else if (trimmed.startsWith('sources:')) {
+                section = 'sources';
+            } else if (trimmed.startsWith('generated:')) {
+                section = 'generated';
+                const inlineGenAt = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (inlineGenAt) generatedAt = inlineGenAt[1] ?? inlineGenAt[2] ?? inlineGenAt[3];
+            } else if (trimmed.startsWith('verified:')) {
+                section = 'verified';
+                currentVerified = null;
+            } else if (/^[a-zA-Z0-9_-]+:/.test(line)) {
+                section = '';
+                currentVerified = null;
+            }
+
+            if (section === 'tags' && trimmed.startsWith('-')) {
+                const t = trimmed.replace(/^-\s*/, '').trim().replace(/^["']|["']$/g, '');
+                if (t) tagsList.push(t);
+            }
+            if (section === 'sources') {
+                const m = trimmed.match(/^(?:-\s*(?:\{\s*)?)?(?:resource|uri):\s*([^,}]+)$/);
+                if (m) {
+                    const uri = m[1].trim().replace(/^["']|["']$/g, '');
+                    if (uri) sourcesList.push(uri);
+                }
+            }
+            if (section === 'generated' && !trimmed.startsWith('generated:')) {
+                const m = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (m) generatedAt = m[1] ?? m[2] ?? m[3];
+            }
+            if (section === 'verified' && !trimmed.startsWith('verified:')) {
+                if (trimmed.startsWith('-') || !currentVerified) {
+                    currentVerified = { by: '', at: null };
+                    verifiedEntries.push(currentVerified);
+                }
+                const byM = trimmed.match(/\bby:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (byM) currentVerified.by = byM[1] ?? byM[2] ?? byM[3];
+                const atM = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (atM) currentVerified.at = atM[1] ?? atM[2] ?? atM[3];
+            }
+
+            const isIndented = /^\s/.test(line);
+            const sep = line.indexOf(':');
+            if (!isIndented && sep > 0 && !trimmed.startsWith('-')) {
+                const key = line.substring(0, sep).trim();
+                let val = line.substring(sep + 1).trim();
+                if (val.startsWith('[') && val.endsWith(']')) {
+                    val = val.slice(1, -1).split(',').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+                } else if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+                    val = val.slice(1, -1);
+                }
+                if (!fm[key] && val !== '') fm[key] = val;
+            }
+        });
+
+        if (tagsList.length > 0 && !Array.isArray(fm.tags)) fm.tags = tagsList;
+
+        if (!fm.type) {
+            diagnostics.push({
+                severity: 'error',
+                line: 2,
+                field: 'type',
+                message: "missing or empty 'type' field in frontmatter (concept skipped in OKF v0.3)",
+                hint: 'Add a non-empty \'type\' field, e.g. type: "Metric".',
+            });
+        }
+        if (!fm.title) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'title',
+                message: "missing recommended 'title' field",
+                hint: 'Add a human-readable title in frontmatter.',
+            });
+        }
+        if (!fm.description) {
+            diagnostics.push({
+                severity: 'warning',
+                line: 2,
+                field: 'description',
+                message: "missing recommended 'description' field",
+                hint: 'Add a concise description summarizing the concept.',
+            });
+        }
+
+        const lowerType = String(fm.type || '').toLowerCase();
+        const folder = lowerType.includes('table') ? 'tables'
+            : lowerType.includes('metric') ? 'metrics'
+            : lowerType.includes('api') ? 'apis'
+            : lowerType.includes('playbook') || lowerType.includes('runbook') ? 'playbooks'
+            : lowerType.includes('attested') || lowerType.includes('attestation') ? 'attestations'
+            : 'concepts';
+        const slug = String(fm.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'untitled';
+        const conceptId = `${folder}/${slug}`;
+
+        const trust = evaluateTrust(verifiedEntries, generatedAt);
+
+        const links = [];
+        const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
+        let lm;
+        while ((lm = linkRe.exec(bodyRaw)) !== null) {
+            const target = lm[2].trim();
+            if (!target.startsWith('http://') && !target.startsWith('https://') && !target.startsWith('#') && !links.includes(target)) {
+                links.push(target);
+            }
+        }
+
+        const trimmedBody = bodyRaw.replace(/^\r?\n/, '');
+        const xmlOut = fm.type ? buildFallbackXML(conceptId, fm, fmRaw, trimmedBody) : '';
+        const mdOut = fm.type ? buildFallbackMarkdown(conceptId, fm, fmRaw, trimmedBody) : '';
+
+        return {
+            ok: !diagnostics.some(d => d.severity === 'error'),
+            engine: 'heuristic',
+            encoding: encoding || 'heuristic',
+            conceptId,
+            version: `v${String(fm.okf_version || '0.3').replace(/^v/i, '')}`,
+            type: fm.type || '',
+            title: fm.title || '',
+            description: fm.description || '',
+            status: fm.status || 'stable',
+            supersededBy: fm.superseded_by || '',
+            staleAfter: fm.stale_after || '',
+            isStale: false,
+            trustTier: trust.trustTier,
+            currentVerifiers: trust.currentEntries.map(e => e.by),
+            hasOutdatedVerification: trust.hasOutdatedVerifications,
+            invalidGeneratedAt: trust.invalidGeneratedAt,
+            trustDisplayText: trust.displayText,
+            resource: fm.resource || '',
+            tags: Array.isArray(fm.tags) ? fm.tags : (fm.tags ? [fm.tags] : []),
+            sources: sourcesList,
+            graphLinks: links,
+            body: trimmedBody,
+            hasFrontmatter: true,
+            tokens: {
+                frontmatter: heuristicTokens(fmRaw),
+                body: heuristicTokens(bodyRaw),
+                rawTotal: heuristicTokens(content),
+                xmlTotal: heuristicTokens(xmlOut),
+                markdownTotal: heuristicTokens(mdOut),
+                maxTokens: DEFAULT_MAX_TOKENS,
+                encoding: 'heuristic',
+            },
+            formats: {
+                xml: xmlOut,
+                markdown: mdOut,
+            },
+            diagnostics,
+        };
+    }
+
+    function renderTokenMonitor(res) {
+        if (!res || !res.tokens) return;
+        const maxTok = res.tokens.maxTokens || DEFAULT_MAX_TOKENS;
+        const fmTok = res.tokens.frontmatter || 0;
+        const bodyTok = res.tokens.body || 0;
+
+        let activeTotal = res.tokens.rawTotal || (fmTok + bodyTok);
+        if (state.activeView === 'xml' && res.tokens.xmlTotal > 0) {
+            activeTotal = res.tokens.xmlTotal;
+        } else if (state.activeView === 'markdown' && res.tokens.markdownTotal > 0) {
+            activeTotal = res.tokens.markdownTotal;
+        }
+
+        const pct = Math.min((activeTotal / maxTok) * 100, 100);
+        const fmPct = Math.min((fmTok / maxTok) * 100, 100);
+        const bodyPct = Math.min((bodyTok / maxTok) * 100, Math.max(0, 100 - fmPct));
+
+        const prefix = res.engine === 'heuristic' ? '~' : '';
+        if (tokFmEl) tokFmEl.textContent = `${prefix}${fmTok.toLocaleString()} tok`;
+        if (tokBodyEl) tokBodyEl.textContent = `${prefix}${bodyTok.toLocaleString()} tok`;
+        if (tokTotalEl) {
+            tokTotalEl.textContent = `${prefix}${activeTotal.toLocaleString()} / ${maxTok.toLocaleString()} tokens (${pct.toFixed(1)}%)`;
+        }
+        if (tokProgressbar) {
+            tokProgressbar.setAttribute('aria-valuemax', String(maxTok));
+            tokProgressbar.setAttribute('aria-valuenow', String(activeTotal));
+        }
+        if (tokBarFm) {
+            tokBarFm.style.width = `${fmPct.toFixed(2)}%`;
+            tokBarFm.title = `Frontmatter: ${prefix}${fmTok} tok`;
+        }
+        if (tokBarBody) {
+            tokBarBody.style.width = `${bodyPct.toFixed(2)}%`;
+            tokBarBody.title = `Body: ${prefix}${bodyTok} tok`;
+        }
+    }
+
+    function renderDiagnostics(diagnostics) {
+        if (!diagnosticsBanner) return;
+        if (!diagnostics || diagnostics.length === 0) {
+            diagnosticsBanner.hidden = true;
+            diagnosticsBanner.innerHTML = '';
+            diagnosticsBanner.classList.remove('has-error', 'has-warning');
             return;
         }
 
-        if (outId) outId.textContent = parsed.inferredId;
-        if (outVersion) outVersion.textContent = parsed.version;
-        if (outType) outType.textContent = parsed.type;
-        if (outTitle) outTitle.textContent = parsed.title;
-        if (outDesc) outDesc.textContent = parsed.description;
-        if (outStatus) outStatus.textContent = parsed.lifecycleStatus;
-        if (outStale) outStale.textContent = parsed.staleAfter;
-        if (outVerified) outVerified.textContent = parsed.trust.displayText;
-        if (outResource) outResource.textContent = parsed.resource;
+        const hasError = diagnostics.some(d => d.severity === 'error');
+        diagnosticsBanner.classList.remove('has-error', 'has-warning');
+        diagnosticsBanner.classList.add(hasError ? 'has-error' : 'has-warning');
+        diagnosticsBanner.hidden = false;
+        diagnosticsBanner.innerHTML = '';
+
+        diagnostics.forEach(d => {
+            const item = document.createElement('div');
+            item.className = 'diagnostic-item';
+
+            const header = document.createElement('div');
+            header.className = 'diagnostic-header';
+
+            const loc = document.createElement('span');
+            loc.className = `diagnostic-loc ${d.severity === 'error' ? 'diagnostic-loc-error' : 'diagnostic-loc-warning'}`;
+            loc.textContent = d.line ? `Line ${d.line} · ${d.severity.toUpperCase()}` : d.severity.toUpperCase();
+            header.appendChild(loc);
+
+            const msg = document.createElement('span');
+            msg.className = 'diagnostic-msg';
+            msg.textContent = d.message;
+            header.appendChild(msg);
+
+            item.appendChild(header);
+
+            if (d.hint) {
+                const hint = document.createElement('div');
+                hint.className = 'diagnostic-hint';
+                hint.textContent = `Fix: ${d.hint}`;
+                item.appendChild(hint);
+            }
+
+            diagnosticsBanner.appendChild(item);
+        });
+    }
+
+    function renderSummaryContent(res) {
+        if (outId) outId.textContent = res.conceptId || 'concepts/untitled';
+        if (outVersion) outVersion.textContent = res.version || 'v0.3';
+        if (outType) outType.textContent = res.type || '—';
+        if (outTitle) outTitle.textContent = res.title || '(Untitled)';
+        if (outDesc) outDesc.textContent = res.description || '(No description)';
+
+        if (outStatus) {
+            const st = res.status || 'stable';
+            outStatus.textContent = (st === 'deprecated' && res.supersededBy)
+                ? `deprecated → ${res.supersededBy}`
+                : st;
+            outStatus.className = 'status-pill';
+            if (st === 'deprecated') {
+                outStatus.classList.add('status-warning');
+            } else if (st === 'draft') {
+                outStatus.classList.add('status-warning');
+            } else {
+                outStatus.classList.add('status-success');
+            }
+        }
+
+        if (outStale) {
+            outStale.textContent = res.staleAfter
+                ? (res.isStale ? `${res.staleAfter} (stale)` : res.staleAfter)
+                : 'None';
+        }
+
+        if (outVerified) {
+            if (res.trustDisplayText) {
+                outVerified.textContent = res.trustDisplayText;
+            } else {
+                let verText = res.trustTier || 'unverified';
+                if (res.currentVerifiers && res.currentVerifiers.length > 0) {
+                    verText += ` (${res.currentVerifiers.join(', ')})`;
+                } else if (res.invalidGeneratedAt) {
+                    verText += ' (invalid generated.at timestamp)';
+                } else if (res.hasOutdatedVerification) {
+                    verText += ' (outdated: verified.at < generated.at)';
+                }
+                outVerified.textContent = verText;
+            }
+        }
+
+        if (outResource) outResource.textContent = res.resource || 'None';
 
         if (outTags) {
             outTags.innerHTML = '';
-            if (parsed.tags.length > 0) {
-                parsed.tags.forEach(tag => {
+            const tags = res.tags || [];
+            if (tags.length > 0) {
+                tags.forEach(tag => {
                     const pill = document.createElement('span');
                     pill.className = 'tag-pill';
                     pill.textContent = tag;
@@ -612,8 +1188,9 @@ jobs:
 
         if (outSources) {
             outSources.innerHTML = '';
-            if (parsed.sources.length > 0) {
-                parsed.sources.forEach(src => {
+            const sources = res.sources || [];
+            if (sources.length > 0) {
+                sources.forEach(src => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = src.replace(/^https?:\/\//, '');
@@ -626,8 +1203,9 @@ jobs:
 
         if (outLinks) {
             outLinks.innerHTML = '';
-            if (parsed.links.length > 0) {
-                parsed.links.forEach(link => {
+            const links = res.graphLinks || [];
+            if (links.length > 0) {
+                links.forEach(link => {
                     const pill = document.createElement('span');
                     pill.className = 'link-pill';
                     pill.textContent = link;
@@ -638,11 +1216,400 @@ jobs:
             }
         }
 
-        if (outBody) outBody.textContent = parsed.bodyText.trimStart();
+        if (outBody) outBody.textContent = res.body || '';
+        if (outXml) outXml.textContent = (res.formats && res.formats.xml) || '';
+        if (outMarkdown) outMarkdown.textContent = (res.formats && res.formats.markdown) || '';
+    }
+
+    function applyParseResult(res) {
+        state.latestResult = res;
+        const diagnostics = res.diagnostics || [];
+        const errors = diagnostics.filter(d => d.severity === 'error');
+        const warnings = diagnostics.filter(d => d.severity === 'warning');
+
+        renderTokenMonitor(res);
+        renderDiagnostics(diagnostics);
+
+        if (res.ok) {
+            state.lastValidResult = res;
+            renderSummaryContent(res);
+            if (parsedOutputContainer) parsedOutputContainer.classList.remove('is-stale-preview');
+            if (warnings.length > 0) {
+                setParserStatus('warning', `${warnings.length} warning${warnings.length > 1 ? 's' : ''}`);
+            } else {
+                setParserStatus('success', `Valid OKF ${res.version || 'v0.3'}`);
+            }
+        } else {
+            const firstErr = errors[0];
+            const errLabel = firstErr && firstErr.line
+                ? `Error on line ${firstErr.line}`
+                : 'Parse error';
+            setParserStatus('error', errLabel);
+            // Keep the last valid preview visible and dimmed below the inline diagnostics banner.
+            if (parsedOutputContainer && state.lastValidResult) {
+                parsedOutputContainer.classList.add('is-stale-preview');
+            }
+        }
+    }
+
+    function switchPreviewView(viewName) {
+        state.activeView = viewName;
+        formatTabs.forEach(tab => {
+            const isActive = tab.getAttribute('data-view') === viewName;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+        });
+        if (viewSummary) viewSummary.hidden = viewName !== 'summary';
+        if (viewXml) viewXml.hidden = viewName !== 'xml';
+        if (viewMarkdown) viewMarkdown.hidden = viewName !== 'markdown';
+
+        if (state.latestResult) {
+            renderTokenMonitor(state.latestResult);
+        }
+    }
+
+    function fallbackToHeuristic(reason) {
+        if (state.workerInitTimer) {
+            clearTimeout(state.workerInitTimer);
+            state.workerInitTimer = null;
+        }
+        state.pendingTimers.forEach(t => clearTimeout(t));
+        state.pendingTimers.clear();
+        if (state.worker) {
+            try {
+                state.worker.terminate();
+            } catch (_) {
+                // ignore
+            }
+            state.worker = null;
+        }
+        state.workerReady = false;
+        setEngineStatus('fallback', 'Heuristic Fallback');
+        if (reason) {
+            console.warn('[OKF Playground] Falling back to heuristic mode:', reason);
+        }
+        if (playgroundTextarea) {
+            applyParseResult(parseHeuristic(playgroundTextarea.value, 'heuristic'));
+        }
+    }
+
+    function ensureWasmWorker() {
+        if (state.engineMode === 'fallback' || state.worker || !playgroundTextarea) return;
+        if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
+            fallbackToHeuristic('Web Worker or WebAssembly unavailable');
+            return;
+        }
+
+        setEngineStatus('loading', 'Loading WASM...');
+        try {
+            const worker = new Worker('./playground-worker.js');
+            state.worker = worker;
+
+            state.workerInitTimer = setTimeout(() => {
+                if (!state.workerReady) {
+                    fallbackToHeuristic(`WASM worker initialization exceeded ${WASM_TIMEOUT_MS}ms timeout`);
+                }
+            }, WASM_TIMEOUT_MS);
+
+            worker.addEventListener('message', (event) => {
+                const msg = event.data || {};
+                if (msg.type === 'ready') {
+                    if (state.workerInitTimer) {
+                        clearTimeout(state.workerInitTimer);
+                        state.workerInitTimer = null;
+                    }
+                    state.workerReady = true;
+                    setEngineStatus('wasm', 'WASM Engine · CLI Parity');
+                    scheduleParse(true);
+                } else if (msg.type === 'result') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    if (msg.id === state.pendingReqId && msg.data) {
+                        applyParseResult(msg.data);
+                    }
+                } else if (msg.type === 'init-error' || msg.type === 'fatal') {
+                    fallbackToHeuristic(msg.error || 'WASM initialization failed');
+                } else if (msg.type === 'parse-error') {
+                    const timer = state.pendingTimers.get(msg.id);
+                    if (timer) {
+                        clearTimeout(timer);
+                        state.pendingTimers.delete(msg.id);
+                    }
+                    fallbackToHeuristic(msg.error || 'WASM parse error');
+                }
+            });
+
+            worker.addEventListener('error', (err) => {
+                fallbackToHeuristic(err && err.message ? err.message : 'Worker error');
+            });
+
+            worker.postMessage({
+                type: 'init',
+                wasmUrl: `./wasm/okf-playground.wasm?v=${WASM_ASSET_VERSION}`,
+                execUrl: `./wasm/wasm_exec.js?v=${WASM_ASSET_VERSION}`,
+            });
+        } catch (err) {
+            fallbackToHeuristic(err && err.message ? err.message : String(err));
+        }
+    }
+
+    function runParseNow() {
+        if (!playgroundTextarea) return;
+        const content = playgroundTextarea.value;
+        const encoding = state.encoding || 'o200k_base';
+
+        if (state.worker && state.workerReady) {
+            const reqId = ++state.pendingReqId;
+            const timer = setTimeout(() => {
+                if (state.pendingTimers.has(reqId)) {
+                    state.pendingTimers.delete(reqId);
+                    fallbackToHeuristic(`WASM parse timed out after ${WASM_TIMEOUT_MS}ms`);
+                }
+            }, WASM_TIMEOUT_MS);
+            state.pendingTimers.set(reqId, timer);
+
+            state.worker.postMessage({
+                type: 'parse',
+                id: reqId,
+                payload: {
+                    content,
+                    encoding,
+                    maxTokens: DEFAULT_MAX_TOKENS,
+                },
+            });
+            return;
+        }
+
+        // Immediate lightweight heuristic parse while WASM initializes or in fallback mode.
+        applyParseResult(parseHeuristic(content, encoding));
+    }
+
+    function scheduleParse(immediate = false) {
+        if (state.debounceTimer) {
+            clearTimeout(state.debounceTimer);
+            state.debounceTimer = null;
+        }
+        if (immediate) {
+            runParseNow();
+            return;
+        }
+        state.debounceTimer = setTimeout(runParseNow, 80);
+    }
+
+    function flashButtonFeedback(btn, tempText, duration = 1800) {
+        if (!btn) return;
+        const original = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = original;
+        btn.textContent = tempText;
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+            btn.textContent = original;
+            btn.classList.remove('is-copied');
+        }, duration);
+    }
+
+    function getActiveExportPayload() {
+        const res = state.lastValidResult || state.latestResult;
+        const conceptId = (res && res.conceptId) ? res.conceptId : 'concepts/untitled';
+        const slug = conceptId.split('/').pop() || 'concept';
+
+        if (state.activeView === 'xml') {
+            return {
+                text: (res && res.formats && res.formats.xml) || '',
+                filename: `${slug}.xml`,
+                mime: 'application/xml;charset=utf-8',
+                cliFormat: 'xml',
+                conceptId,
+            };
+        }
+        if (state.activeView === 'markdown') {
+            return {
+                text: (res && res.formats && res.formats.markdown) || '',
+                filename: `${slug}-assembled.md`,
+                mime: 'text/markdown;charset=utf-8',
+                cliFormat: 'markdown',
+                conceptId,
+            };
+        }
+        return {
+            text: playgroundTextarea ? playgroundTextarea.value : '',
+            filename: `${slug}.md`,
+            mime: 'text/markdown;charset=utf-8',
+            cliFormat: 'xml',
+            conceptId,
+        };
+    }
+
+    function encodeSharePayload(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeSharePayload(encoded) {
+        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+        const binary = atob(b64 + pad);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function restoreFromUrlHash() {
+        if (!playgroundTextarea) return false;
+        const hash = window.location.hash || '';
+        if (!hash.startsWith('#playground=')) return false;
+        const encoded = hash.slice('#playground='.length);
+        if (!encoded || encoded.length > MAX_SHARE_HASH_BYTES * 2) return false;
+        try {
+            const payload = decodeSharePayload(encoded);
+            if (payload && typeof payload.c === 'string') {
+                playgroundTextarea.value = payload.c;
+                if (payload.e && encodingSelect && ['o200k_base', 'cl100k_base', 'heuristic'].includes(payload.e)) {
+                    encodingSelect.value = payload.e;
+                    state.encoding = payload.e;
+                }
+                if (payload.v && ['summary', 'xml', 'markdown'].includes(payload.v)) {
+                    switchPreviewView(payload.v);
+                }
+                return true;
+            }
+        } catch (err) {
+            console.warn('[OKF Playground] Failed to decode shared URL hash:', err);
+        }
+        return false;
     }
 
     if (playgroundTextarea) {
-        playgroundTextarea.addEventListener('input', parseEditorInput);
-        parseEditorInput();
+        // Wire segmented format switcher with keyboard arrow nav.
+        enableTablistKeyboardNav(formatTabs);
+        formatTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                ensureWasmWorker();
+                switchPreviewView(tab.getAttribute('data-view') || 'summary');
+            });
+        });
+
+        // Wire template selector & reset.
+        if (templateSelect) {
+            templateSelect.addEventListener('change', () => {
+                ensureWasmWorker();
+                const tpl = PLAYGROUND_TEMPLATES[templateSelect.value];
+                if (typeof tpl === 'string') {
+                    playgroundTextarea.value = tpl;
+                    scheduleParse(true);
+                }
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                ensureWasmWorker();
+                const key = templateSelect ? templateSelect.value : 'metric';
+                const tpl = PLAYGROUND_TEMPLATES[key] || PLAYGROUND_TEMPLATES.metric;
+                playgroundTextarea.value = tpl;
+                scheduleParse(true);
+            });
+        }
+
+        // Wire encoding selector.
+        if (encodingSelect) {
+            encodingSelect.addEventListener('change', () => {
+                ensureWasmWorker();
+                state.encoding = encodingSelect.value;
+                scheduleParse(true);
+            });
+        }
+
+        // Wire Copy, Download, Share URL, Copy CLI actions.
+        if (copyOutputBtn) {
+            copyOutputBtn.addEventListener('click', () => {
+                const { text } = getActiveExportPayload();
+                navigator.clipboard.writeText(text)
+                    .then(() => flashButtonFeedback(copyOutputBtn, 'Copied!'))
+                    .catch(err => console.error('Failed to copy output:', err));
+            });
+        }
+
+        if (downloadOutputBtn) {
+            downloadOutputBtn.addEventListener('click', () => {
+                const { text, filename, mime } = getActiveExportPayload();
+                const blob = new Blob([text], { type: mime });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                flashButtonFeedback(downloadOutputBtn, 'Saved!');
+            });
+        }
+
+        if (shareUrlBtn) {
+            shareUrlBtn.addEventListener('click', () => {
+                const encoded = encodeSharePayload({
+                    c: playgroundTextarea.value,
+                    e: state.encoding,
+                    v: state.activeView,
+                });
+                const hashStr = `#playground=${encoded}`;
+                if (utf8ByteLength(hashStr) > MAX_SHARE_HASH_BYTES) {
+                    flashButtonFeedback(shareUrlBtn, 'Too large (>8 KB)', 2400);
+                    return;
+                }
+                const shareUrl = `${window.location.origin}${window.location.pathname}${hashStr}`;
+                window.history.replaceState(null, '', hashStr);
+                navigator.clipboard.writeText(shareUrl)
+                    .then(() => flashButtonFeedback(shareUrlBtn, 'Link Copied!'))
+                    .catch(() => flashButtonFeedback(shareUrlBtn, 'Hash Updated!'));
+            });
+        }
+
+        if (copyCliBtn) {
+            copyCliBtn.addEventListener('click', () => {
+                const { conceptId, cliFormat } = getActiveExportPayload();
+                const enc = state.encoding || 'o200k_base';
+                const cmd = `okf assemble ${conceptId} --format ${cliFormat} --token-encoding ${enc} --monitor`;
+                navigator.clipboard.writeText(cmd)
+                    .then(() => flashButtonFeedback(copyCliBtn, 'CLI Copied!'))
+                    .catch(err => console.error('Failed to copy CLI command:', err));
+            });
+        }
+
+        // Wire editor input & focus (lazy-loads WASM on interaction).
+        playgroundTextarea.addEventListener('focus', ensureWasmWorker, { once: true });
+        playgroundTextarea.addEventListener('input', () => {
+            ensureWasmWorker();
+            scheduleParse(false);
+        });
+
+        // Restore shared permalink if present.
+        const restoredFromHash = restoreFromUrlHash();
+
+        // Initial instant heuristic render so first paint has zero WASM blocking.
+        runParseNow();
+
+        // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
+        if (restoredFromHash || window.location.hash === '#playground') {
+            ensureWasmWorker();
+        } else if (playgroundSection && 'IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    observer.disconnect();
+                    ensureWasmWorker();
+                }
+            }, { rootMargin: '250px 0px' });
+            observer.observe(playgroundSection);
+        }
     }
 });

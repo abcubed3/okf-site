@@ -18,8 +18,9 @@ jobs:
           node-version: '22'
       - name: Sync public assets
         run: |
-          mkdir -p public
-          cp -r index.html style.css app.js okf-parser.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          mkdir -p public public/wasm
+          cp -r index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          cp -r wasm/* public/wasm/ 2>/dev/null || true
           curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
       - name: Run regression tests
         run: node --test

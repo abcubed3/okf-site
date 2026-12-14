@@ -396,16 +396,58 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                 <div class="section-header">
                     <span class="section-tag">Interactive Spec Preview</span>
                     <h2 class="section-title">Try an OKF concept in your browser</h2>
-                    <p class="section-desc">Edit the YAML frontmatter or Markdown body below to test OKF v0.3 validation, trust tiers, and link extraction live.</p>
+                    <p class="section-desc">Edit the YAML frontmatter or Markdown body below to test OKF v0.3 validation, trust tiers, BPE token budgets, and assembled outputs live.</p>
+                </div>
+
+                <!-- Playground Toolbar -->
+                <div class="playground-toolbar" role="toolbar" aria-label="Playground controls">
+                    <div class="toolbar-group toolbar-left">
+                        <div class="toolbar-select-wrap">
+                            <label class="sr-only" for="template-select">Starter concept template</label>
+                            <select class="toolbar-select" id="template-select" aria-label="Starter concept template">
+                                <option value="metric" selected>Template: Metric</option>
+                                <option value="table">Template: Table</option>
+                                <option value="api">Template: API</option>
+                                <option value="playbook">Template: Playbook</option>
+                                <option value="attested_computation">Template: Attested Computation</option>
+                            </select>
+                        </div>
+                        <button class="toolbar-btn toolbar-btn-ghost" id="reset-btn" type="button" title="Reset editor to selected template">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
+                            <span>Reset</span>
+                        </button>
+                        <span class="engine-status-pill engine-loading" id="engine-status-pill" aria-live="polite">
+                            <span class="engine-dot" aria-hidden="true"></span>
+                            <span id="engine-status-text">Heuristic Mode</span>
+                        </span>
+                    </div>
+
+                    <div class="toolbar-group toolbar-right">
+                        <div class="toolbar-select-wrap">
+                            <label class="sr-only" for="encoding-select">Token encoding</label>
+                            <select class="toolbar-select" id="encoding-select" aria-label="Token encoding">
+                                <option value="o200k_base" selected>Encoding: o200k_base</option>
+                                <option value="cl100k_base">Encoding: cl100k_base</option>
+                                <option value="heuristic">Encoding: heuristic</option>
+                            </select>
+                        </div>
+                        <button class="toolbar-btn" id="copy-output-btn" type="button">Copy</button>
+                        <button class="toolbar-btn" id="download-output-btn" type="button">Download</button>
+                        <button class="toolbar-btn" id="share-url-btn" type="button">Share URL</button>
+                        <button class="toolbar-btn" id="copy-cli-btn" type="button">Copy CLI</button>
+                    </div>
                 </div>
 
                 <div class="playground-grid">
                     <div class="panel panel-left">
-                        <div class="panel-header">
+                        <div class="panel-header panel-header-editor">
                             <label for="playground-textarea">Markdown Editor (OKF v0.3)</label>
-                            <span class="status-pill status-success" id="parser-status">Perfect Match</span>
+                            <span class="status-pill status-success" id="parser-status">Valid OKF v0.3</span>
                         </div>
-                        <textarea class="code-editor" id="playground-textarea" spellcheck="false">---
+                        <textarea class="code-editor" id="playground-textarea" spellcheck="false" aria-label="OKF Markdown concept editor">---
 type: "Metric"
 title: "Monthly Recurring Revenue (MRR)"
 description: "Normalized monthly subscription revenue from active accounts."
@@ -440,56 +482,97 @@ Calculated via [MRR Query](/attestations/mrr_query.md) from [Subscriptions](/tab
                     <div class="panel panel-right">
                         <div class="panel-header">
                             <span>Parsed Concept Summary</span>
-                            <span class="metadata-value-pill" id="out-version">v0.3</span>
+                            <div class="segmented-control" role="tablist" aria-label="Output format" id="format-switcher">
+                                <button class="segmented-btn active" type="button" role="tab" aria-selected="true" data-view="summary">Summary</button>
+                                <button class="segmented-btn" type="button" role="tab" aria-selected="false" data-view="xml">XML</button>
+                                <button class="segmented-btn" type="button" role="tab" aria-selected="false" data-view="markdown">Markdown</button>
+                            </div>
                         </div>
-                        <div class="parsed-output-container">
-                            <div class="parsed-metadata">
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Concept ID</span>
-                                    <span class="metadata-value" id="out-id">metrics/monthly_recurring_revenue</span>
+
+                        <!-- Token Budget Monitor Strip -->
+                        <div class="token-monitor" id="token-monitor">
+                            <div class="token-monitor-top">
+                                <div class="token-monitor-legend">
+                                    <span class="token-monitor-label">Token Budget Monitor</span>
+                                    <span class="token-legend-item">
+                                        <span class="token-swatch token-swatch-fm" aria-hidden="true"></span>
+                                        Frontmatter: <strong id="tok-fm">0 tok</strong>
+                                    </span>
+                                    <span class="token-legend-item">
+                                        <span class="token-swatch token-swatch-body" aria-hidden="true"></span>
+                                        Body: <strong id="tok-body">0 tok</strong>
+                                    </span>
                                 </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Type &amp; Status</span>
-                                    <div class="tags-container">
-                                        <span class="metadata-value-pill" id="out-type">Metric</span>
-                                        <span class="status-pill status-success" id="out-status">stable</span>
+                                <span class="token-total-text" id="tok-total">0 / 4,000 tokens (0.0%)</span>
+                            </div>
+                            <div class="token-bar" id="tok-progressbar" role="progressbar" aria-label="Token budget usage" aria-valuemin="0" aria-valuemax="4000" aria-valuenow="0">
+                                <div class="token-bar-segment token-bar-fm" id="tok-bar-fm" style="width: 0%;"></div>
+                                <div class="token-bar-segment token-bar-body" id="tok-bar-body" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Non-Destructive Inline Diagnostics Banner -->
+                        <div class="diagnostics-banner" id="playground-diagnostics" role="alert" hidden></div>
+
+                        <div class="parsed-output-container" id="parsed-output-container">
+                            <div id="view-summary" class="preview-view">
+                                <div class="parsed-metadata">
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Concept ID</span>
+                                        <span class="metadata-value" id="out-id">metrics/monthly_recurring_revenue_mrr</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Type &amp; Status</span>
+                                        <div class="tags-container">
+                                            <span class="metadata-value-pill" id="out-type">Metric</span>
+                                            <span class="status-pill status-success" id="out-status">stable</span>
+                                            <span class="metadata-value-pill" id="out-version">v0.3</span>
+                                        </div>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Title</span>
+                                        <span class="metadata-value" id="out-title">Monthly Recurring Revenue (MRR)</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Description</span>
+                                        <span class="metadata-value metadata-prose" id="out-desc">Normalized monthly subscription revenue from active accounts.</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Trust Tier</span>
+                                        <span class="metadata-value" id="out-verified">human-reviewed (human:lead-data-architect@company.com)</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Fresh Until</span>
+                                        <span class="metadata-value" id="out-stale">2027-01-01T00:00:00Z</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Resource</span>
+                                        <span class="metadata-value" id="out-resource">analytics.mrr_daily</span>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Tags</span>
+                                        <div class="tags-container" id="out-tags"></div>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Provenance</span>
+                                        <div class="links-container" id="out-sources"></div>
+                                    </div>
+                                    <div class="metadata-row">
+                                        <span class="metadata-label">Graph Links</span>
+                                        <div class="links-container" id="out-links"></div>
                                     </div>
                                 </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Title</span>
-                                    <span class="metadata-value" id="out-title">Monthly Recurring Revenue (MRR)</span>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Description</span>
-                                    <span class="metadata-value metadata-prose" id="out-desc">Normalized monthly subscription revenue from active accounts.</span>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Trust Tier</span>
-                                    <span class="metadata-value" id="out-verified">human-reviewed (human:lead-data-architect@company.com)</span>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Fresh Until</span>
-                                    <span class="metadata-value" id="out-stale">2027-01-01T00:00:00Z</span>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Resource</span>
-                                    <span class="metadata-value" id="out-resource">analytics.mrr_daily</span>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Tags</span>
-                                    <div class="tags-container" id="out-tags"></div>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Provenance</span>
-                                    <div class="links-container" id="out-sources"></div>
-                                </div>
-                                <div class="metadata-row">
-                                    <span class="metadata-label">Graph Links</span>
-                                    <div class="links-container" id="out-links"></div>
-                                </div>
+                                <div class="parsed-body-header">Markdown Body</div>
+                                <pre class="body-pre" id="out-body"></pre>
                             </div>
-                            <div class="parsed-body-header">Markdown Body</div>
-                            <pre class="body-pre" id="out-body"></pre>
+
+                            <div id="view-xml" class="preview-view" hidden>
+                                <pre class="format-code-view" id="out-xml"></pre>
+                            </div>
+
+                            <div id="view-markdown" class="preview-view" hidden>
+                                <pre class="format-code-view" id="out-markdown"></pre>
+                            </div>
                         </div>
                     </div>
                 </div>
