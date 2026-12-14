@@ -1,23 +1,9 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
-
 // ==========================================
 // OKF-go CLI Homepage Interactive Logic
 // Install Switcher, CLI Preview, Integrations, BFS Graph & Playground
 // ==========================================
 
-document.addEventListener('DOMContentLoaded', async () => {
-    // Initialize Firebase Analytics when hosted on Firebase Hosting; degrade gracefully in local previews.
-    try {
-        const res = await fetch('/__/firebase/init.json');
-        if (res.ok) {
-            const firebaseConfig = await res.json();
-            const app = initializeApp(firebaseConfig);
-            getAnalytics(app);
-        }
-    } catch (_) {
-        // Running outside Firebase Hosting (e.g., local static server)
-    }
+document.addEventListener('DOMContentLoaded', () => {
 
     // Helper: accessible keyboard arrow navigation for tablists
     function enableTablistKeyboardNav(tabs) {
@@ -813,5 +799,33 @@ jobs:
     if (playgroundTextarea) {
         playgroundTextarea.addEventListener('input', parseEditorInput);
         parseEditorInput();
+    }
+
+    // Defer Firebase Analytics initialization until after interactive UI setup completes;
+    // degrades gracefully outside Firebase Hosting or when blocked by privacy extensions.
+    async function initFirebaseAnalytics() {
+        try {
+            const res = await fetch('/__/firebase/init.json');
+            if (!res.ok) return;
+            const firebaseConfig = await res.json();
+            const [{ initializeApp }, { getAnalytics }] = await Promise.all([
+                import('https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'),
+                import('https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js'),
+            ]);
+            const app = initializeApp(firebaseConfig);
+            getAnalytics(app);
+        } catch (_) {
+            // Running outside Firebase Hosting (e.g., local static server) or blocked by privacy extensions
+        }
+    }
+
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => {
+            void initFirebaseAnalytics();
+        }, { timeout: 2000 });
+    } else {
+        setTimeout(() => {
+            void initFirebaseAnalytics();
+        }, 0);
     }
 });
