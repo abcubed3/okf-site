@@ -46,8 +46,10 @@
 </head>
 
 <body>
-    <div class="glow-sphere glow-sphere-1" aria-hidden="true"></div>
-    <div class="glow-sphere glow-sphere-2" aria-hidden="true"></div>
+    <div class="ambient-glow" aria-hidden="true">
+        <div class="glow-sphere glow-sphere-1"></div>
+        <div class="glow-sphere glow-sphere-2"></div>
+    </div>
 
     <header class="site-header">
         <div class="header-container">
@@ -56,15 +58,30 @@
                 <span class="logo-text">OKFgo</span>
             </a>
 
-            <nav class="site-nav" aria-label="Main Navigation">
+            <nav class="site-nav" id="site-nav" aria-label="Main Navigation">
                 <a href="#quickstart" class="nav-link">Quickstart</a>
                 <a href="#how-it-works" class="nav-link">How It Works</a>
                 <a href="#cli" class="nav-link">CLI</a>
+                <a href="/docs/" class="nav-link">Docs</a>
                 <a href="#integrations" class="nav-link">Integrations</a>
                 <a href="#playground" class="nav-link">Playground</a>
             </nav>
 
             <div class="header-actions">
+                <button class="search-trigger-btn" id="open-search-btn" type="button" aria-label="Search documentation and CLI commands (Cmd+K)">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <span class="search-trigger-label">Search...</span>
+                    <kbd class="search-kbd" data-search-kbd>⌘K</kbd>
+                </button>
+                <button class="icon-action-btn mobile-search-btn" id="mobile-search-btn" type="button" aria-label="Open search">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
                 <button class="theme-toggle-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">
                     <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="5"></circle>
@@ -86,6 +103,13 @@
                     <span>GitHub</span>
                 </a>
                 <a href="#quickstart" class="btn btn-primary header-cta" id="header-cta-install">Get Started</a>
+                <button class="icon-action-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
             </div>
         </div>
     </header>
@@ -109,6 +133,12 @@
                         <button class="install-tab active" type="button" role="tab" aria-selected="true" aria-controls="install-panel" id="install-tab-shell" data-install="shell">
                             macOS / Linux
                         </button>
+                        <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-docker" data-install="docker">
+                            Docker
+                        </button>
+                        <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-windows" data-install="windows">
+                            Windows
+                        </button>
                         <button class="install-tab" type="button" role="tab" aria-selected="false" aria-controls="install-panel" id="install-tab-go" data-install="go">
                             Go Install
                         </button>
@@ -124,7 +154,7 @@
                         </button>
                     </div>
                     <p class="install-hint" id="install-hint">
-                        Installs a single zero-dependency binary. Windows &amp; Linux archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
+                        Installs a SHA-256 verified, zero-dependency binary. Pre-built archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.
                     </p>
                 </div>
 
@@ -148,46 +178,47 @@
                     <article class="step-card">
                         <div class="step-badge">1</div>
                         <div class="step-header">
-                            <h3 class="step-title">Harvest or author</h3>
-                            <p class="step-desc">Bootstrap linked Markdown concepts from any repo, schema, or spec.</p>
+                            <h3 class="step-title">Scaffold or harvest</h3>
+                            <p class="step-desc">Create a starter OKF v0.3 bundle with .gitignore in seconds.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-1">okf harvest git --output ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-1" aria-label="Copy harvest command">
+                            <pre><code id="qs-step-1">okf init ./knowledge --with-gitignore</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-1" aria-label="Copy init command">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Or harvest <code>db</code> (Postgres, MySQL, BigQuery, Spanner), <code>openapi</code>, <code>proto</code> &amp; <code>web</code>.</p>
+                        <p class="step-footnote">Use <code>--template analytics</code> or run <code>okf harvest</code> for <code>git</code>, <code>db</code>, <code>openapi</code>, <code>proto</code> &amp; <code>web</code> sources.</p>
                     </article>
 
                     <article class="step-card">
                         <div class="step-badge">2</div>
                         <div class="step-header">
-                            <h3 class="step-title">Validate links &amp; trust</h3>
-                            <p class="step-desc">Catch broken links, missing metadata, and stale concepts.</p>
+                            <h3 class="step-title">Validate &amp; preview</h3>
+                            <p class="step-desc">Check links and trust tiers, then launch a live-reloading portal.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-2">okf lint ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-2" aria-label="Copy lint command">
+                            <pre><code id="qs-step-2">okf lint ./knowledge
+okf doc serve --bundle ./knowledge</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-2" aria-label="Copy lint and preview commands">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Checks OKF v0.3 schemas, provenance, and relative Markdown links.</p>
+                        <p class="step-footnote">Opens interactive graph docs locally at <code>http://127.0.0.1:8080/</code>.</p>
                     </article>
 
                     <article class="step-card">
                         <div class="step-badge">3</div>
                         <div class="step-header">
-                            <h3 class="step-title">Give it to AI agents</h3>
-                            <p class="step-desc">Install the workspace skill and start the local MCP server.</p>
+                            <h3 class="step-title">Connect AI agents</h3>
+                            <p class="step-desc">Install the workspace skill and register MCP in one command.</p>
                         </div>
                         <div class="code-block-container">
-                            <pre><code id="qs-step-3">okf skill install &amp;&amp; okf mcp --bundle ./knowledge</code></pre>
-                            <button class="btn-copy" type="button" data-copy-target="qs-step-3" aria-label="Copy skill and MCP commands">
+                            <pre><code id="qs-step-3">okf agent setup --agent auto --bundle ./knowledge</code></pre>
+                            <button class="btn-copy" type="button" data-copy-target="qs-step-3" aria-label="Copy agent setup command">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                             </button>
                         </div>
-                        <p class="step-footnote">Works out of the box with Claude Code, Cursor, and Antigravity.</p>
+                        <p class="step-footnote">Supports Claude Code, Claude Desktop, Cursor, and Antigravity (<code>--dry-run</code> available).</p>
                     </article>
                 </div>
             </div>
@@ -312,6 +343,10 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                             <span class="dot dot-green"></span>
                         </div>
                         <div class="terminal-title">okf — terminal preview</div>
+                        <button class="btn-copy terminal-copy-btn" id="btn-copy-terminal" type="button" data-copy-target="terminal-command-text" aria-label="Copy active CLI command">
+                            <svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            <span class="copy-text">Copy</span>
+                        </button>
                     </div>
 
                     <div class="terminal-tabs" role="tablist" aria-label="CLI Command Tabs">
@@ -337,6 +372,13 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                         <div class="terminal-output" id="terminal-output-text"></div>
                     </div>
                 </div>
+
+                <div class="cli-reference-cta">
+                    <a href="/docs/cli/" class="btn btn-secondary" id="cli-all-commands-link">
+                        <span>Explore all 20 CLI commands &amp; flags</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                </div>
             </div>
         </section>
 
@@ -352,7 +394,7 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                 <div class="integration-card">
                     <div class="integration-tabs" role="tablist" aria-label="Integration Configuration Tabs">
                         <button class="integration-tab active" type="button" role="tab" aria-selected="true" aria-controls="integration-panel" id="int-tab-mcp" data-integration="mcp">
-                            MCP Client (mcp.json)
+                            Agent &amp; MCP Setup
                         </button>
                         <button class="integration-tab" type="button" role="tab" aria-selected="false" aria-controls="integration-panel" id="int-tab-skill" data-integration="skill">
                             Agent Skills
@@ -368,23 +410,23 @@ Operational retention follows <span class="syn-link">[DB Cleanup](../playbooks/d
                     <div class="integration-body" id="integration-panel" role="tabpanel" aria-labelledby="int-tab-mcp">
                         <div class="integration-meta">
                             <p class="integration-desc" id="integration-desc">
-                                Add OKF to Claude Desktop, Cursor, or Antigravity to expose <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code>, <code>assemble_context</code>, <code>export_agent_skill</code>, and <code>ask_knowledge_base</code>.
+                                Automatically install workspace skills and register the local OKF MCP server for Claude Code, Claude Desktop, Cursor, or Antigravity.
                             </p>
                         </div>
                         <div class="code-block-container integration-code-box">
-                            <pre><code id="integration-code">{
-  "mcpServers": {
-    "okf-knowledge": {
-      "command": "okf",
-      "args": ["mcp", "--bundle", "./knowledge"]
-    }
-  }
-}</code></pre>
+                            <pre><code id="integration-code"># Install skills and register MCP for Claude Code and Cursor
+okf agent setup --agent claude,cursor --bundle ./knowledge
+
+# Preview changes safely without modifying any files
+okf agent setup --agent auto --bundle ./knowledge --dry-run</code></pre>
                             <button class="btn-copy" type="button" data-copy-target="integration-code" aria-label="Copy integration snippet">
                                 <svg class="copy-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                                 <span class="copy-text">Copy</span>
                             </button>
                         </div>
+                        <p class="integration-note" id="integration-note">
+                            Need manual configuration for a custom MCP client? Add an <code>mcpServers</code> entry for <code>"okf-knowledge"</code> with <code>"command": "okf"</code> and <code>"args": ["mcp", "--bundle", "./knowledge"]</code> to your <code>mcp.json</code>.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -593,11 +635,75 @@ Calculated via [MRR Query](/attestations/mrr_query.md) from [Subscriptions](/tab
             <div class="footer-links">
                 <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub</a>
                 <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-                <a href="https://github.com/abcubed3/okf/tree/main/docs" target="_blank" rel="noopener noreferrer">Docs</a>
+                <a href="/docs/">Docs</a>
+                <a href="/docs/cli/">CLI Reference</a>
                 <a href="https://github.com/open-knowledge-format/open-knowledge-format" target="_blank" rel="noopener noreferrer">OKF Spec v0.3</a>
             </div>
         </div>
     </footer>
+
+    <!-- Command-Palette Search Modal -->
+    <div class="search-modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="Search OKFgo documentation" hidden>
+        <div class="search-modal">
+            <div class="search-input-row">
+                <svg class="search-modal-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" class="search-input" id="search-modal-input" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
+                <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear search query" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+                <button type="button" class="search-esc-btn" id="search-esc-btn" aria-label="Close search">Esc</button>
+            </div>
+            <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+            <div class="search-modal-footer">
+                <div class="search-footer-hints">
+                    <span><kbd>↑↓</kbd> Navigate</span>
+                    <span><kbd>↵</kbd> Open</span>
+                    <span><kbd>Esc</kbd> Close</span>
+                </div>
+                <span class="search-result-count" id="search-result-count"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden>
+        <aside class="mobile-drawer" id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+            <div class="mobile-drawer-header">
+                <a href="/" class="logo-group">
+                    <img src="favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="28" height="28">
+                    <span class="logo-text">OKFgo</span>
+                </a>
+                <button class="icon-action-btn" id="mobile-drawer-close" type="button" aria-label="Close navigation menu">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <nav class="mobile-drawer-nav" aria-label="Mobile Primary Navigation">
+                <a href="#quickstart" class="mobile-nav-link">Quickstart</a>
+                <a href="#how-it-works" class="mobile-nav-link">How It Works</a>
+                <a href="#cli" class="mobile-nav-link">CLI</a>
+                <a href="/docs/" class="mobile-nav-link">Docs</a>
+                <a href="/docs/cli/" class="mobile-nav-link">CLI Reference</a>
+                <a href="#integrations" class="mobile-nav-link">Integrations</a>
+                <a href="#playground" class="mobile-nav-link">Playground</a>
+            </nav>
+            <div class="mobile-drawer-actions">
+                <a href="https://github.com/abcubed3/okf" target="_blank" rel="noopener noreferrer" class="btn btn-secondary mobile-drawer-btn">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.35 3.12.9.01.64.01 1.11.01 1.25 0 .21-.15.47-.55.38A8.014 8.014 0 0 1 0 8c0-4.42 3.58-8 8-8z"></path></svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="#quickstart" class="btn btn-primary mobile-drawer-btn">Get Started</a>
+            </div>
+        </aside>
+    </div>
 
     <script type="module" src="app.js"></script>
 </body>

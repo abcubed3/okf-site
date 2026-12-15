@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+    evaluateTrust,
+    parseConceptMarkdown,
+    parseOKFTimestamp
+} from '../okf-parser.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootDir = resolve(__dirname, '..');
+const publicDir = resolve(rootDir, 'public');
+
+const indexHtml = readFileSync(resolve(rootDir, 'index.html'), 'utf8');
+const appJs = readFileSync(resolve(rootDir, 'app.js'), 'utf8');
+
+test('parseOKFTimestamp accepts RFC3339, RFC3339Nano, and YYYY-MM-DD and rejects malformed inputs', () => {
+    assert.ok(!Number.isNaN(parseOKFTimestamp('2026-08-01T12:00:00Z')));
+    assert.ok(!Number.isNaN(parseOKFTimestamp('2026-08-01T12:00:00.123456Z')));
+    assert.ok(!Number.isNaN(parseOKFTimestamp('2026-08-01T12:00:00+02:00')));
+    assert.ok(!Number.isNaN(parseOKFTimestamp('2026-08-01')));
+
+    assert.ok(Number.isNaN(parseOKFTimestamp('not-a-timestamp')));
+    assert.ok(Number.isNaN(parseOKFTimestamp('')));
+    assert.ok(Number.isNaN(parseOKFTimestamp('   ')));
+    assert.ok(Number.isNaN(parseOKFTimestamp(null)));
+    assert.ok(Number.isNaN(parseOKFTimestamp('2026-02-30')));
+    assert.ok(Number.isNaN(parseOKFTimestamp('2026-13-01T00:00:00Z')));
+});
+
+test('trust-tier evaluation fails closed on malformed generated.at without reporting outdated', () => {
+    const md = `---
+type: "Metric"
+title: "Monthly Recurring Revenue"
+description: "Normalized monthly subscription revenue."
+generated:
+  by: "agent/v1"
+  at: "not-a-timestamp"
+verified:
+  - by: "human:alice"
+    at: "2026-11-18T12:00:00Z"
+---
+# MRR
+`;
+    const parsed = parseConceptMarkdown(md);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.trust.trustTier, 'unverified');
+    assert.equal(parsed.trust.hasOutdatedVerifications, false);
+    assert.equal(parsed.trust.invalidGeneratedAt, true);
+    assert.equal(parsed.trust.currentEntries.length, 0);
+    assert.ok(parsed.trust.displayText.startsWith('unverified'));
+    assert.ok(parsed.trust.displayText.includes('generated.at'));
+    assert.ok(!parsed.trust.displayText.includes('outdated: verified.at < generated.at'));
+});
+
+test('trust-tier evaluation fails closed on inline malformed generated.at', () => {
+    const md = `---
+type: "Metric"
+title: "MRR"
+description: "Revenue"
+generated: { by: "agent/v1", at: "not a timestamp" }
+verified:
+  - by: "human:alice"
+    at: "2026-11-18T12:00:00Z"
+---
+Body
+`;
+    const parsed = parseConceptMarkdown(md);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.trust.trustTier, 'unverified');
+    assert.equal(parsed.trust.hasOutdatedVerifications, false);
+    assert.equal(parsed.trust.invalidGeneratedAt, true);
+    assert.ok(!parsed.trust.displayText.includes('outdated: verified.at < generated.at'));
+});
+
+test('trust-tier evaluation preserves valid, boundary, outdated, and absent generated.at cases', () => {
+    // Absent generated.at: all non-empty verified entries are current
+    const absentGen = evaluateTrust([{ by: 'human:alice', at: null }], null);
+    assert.equal(absentGen.trustTier, 'human-reviewed');
+    assert.equal(absentGen.hasOutdatedVerifications, false);
+    assert.equal(absentGen.displayText, 'human-reviewed (human:alice)');
+
+    // Non-human actor -> machine-confirmed
+    const machine = evaluateTrust(
+        [{ by: 'process:ci-bot', at: '2026-08-01T12:15:00Z' }],
+        '2026-08-01T12:00:00Z'
+    );
+    assert.equal(machine.trustTier, 'machine-confirmed');
+    assert.equal(machine.hasOutdatedVerifications, false);
+
+    // Exact boundary: verified.at == generated.at -> current
+    const equalBoundary = evaluateTrust(
+        [{ by: 'human:alice', at: '2026-08-01T12:00:00Z' }],
+        '2026-08-01T12:00:00Z'
+    );
+    assert.equal(equalBoundary.trustTier, 'human-reviewed');
+    assert.equal(equalBoundary.hasOutdatedVerifications, false);
+
+    // Outdated: verified.at < generated.at
+    const outdated = evaluateTrust(
+        [{ by: 'human:alice', at: '2026-08-01T11:00:00Z' }],
+        '2026-08-01T12:00:00Z'
+    );
+    assert.equal(outdated.trustTier, 'unverified');
+    assert.equal(outdated.hasOutdatedVerifications, true);
+    assert.equal(outdated.displayText, 'unverified (outdated: verified.at < generated.at)');
+
+    // Valid generated.at but missing verified.at -> unverified, not outdated
+    const missingVerAt = evaluateTrust(
+        [{ by: 'human:alice', at: null }],
+        '2026-08-01T12:00:00Z'
+    );
+    assert.equal(missingVerAt.trustTier, 'unverified');
+    assert.equal(missingVerAt.hasOutdatedVerifications, false);
+    assert.ok(!missingVerAt.displayText.includes('outdated: verified.at < generated.at'));
+
+    // No verified entries -> plain unverified
+    const none = evaluateTrust([], '2026-08-01T12:00:00Z');
+    assert.equal(none.trustTier, 'unverified');
+    assert.equal(none.displayText, 'unverified');
+});
+
+test('default playground example in index.html parses as valid human-reviewed OKF v0.3', () => {
+    const match = indexHtml.match(/<textarea[^>]*id="playground-textarea"[^>]*>([\s\S]*?)<\/textarea>/);
+    assert.ok(match, 'playground textarea should exist in index.html');
+    const parsed = parseConceptMarkdown(match[1]);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.statusType, 'success');
+    assert.equal(parsed.trust.trustTier, 'human-reviewed');
+    assert.equal(parsed.inferredId, 'metrics/monthly_recurring_revenue_mrr');
+});
+
+test('missing frontmatter and missing type return error states', () => {
+    const noFm = parseConceptMarkdown('# Just markdown');
+    assert.equal(noFm.ok, false);
+    assert.equal(noFm.statusType, 'error');
+
+    const noType = parseConceptMarkdown('---\ntitle: "No Type"\n---\nBody');
+    assert.equal(noType.ok, false);
+    assert.equal(noType.statusType, 'error');
+});
+
+test('Docker Compose MCP snippet includes --bind 0.0.0.0, --transport http, --port 8080, and OKF_MCP_TOKEN placeholder', () => {
+    const dockerBlockMatch = appJs.match(/docker:\s*\{[\s\S]*?code:\s*`([\s\S]*?)`\s*\}/);
+    assert.ok(dockerBlockMatch, 'docker integration snippet should exist in app.js');
+    const snippet = dockerBlockMatch[1];
+
+    assert.match(snippet, /--transport(?:["']?,\s*["']?|\s+)http/, 'snippet must include --transport http');
+    assert.match(snippet, /--bind(?:["']?,\s*["']?|\s+)0\.0\.0\.0/, 'snippet must include --bind 0.0.0.0');
+    assert.match(snippet, /--port(?:["']?,\s*["']?|\s+)8080/, 'snippet must include --port 8080');
+    assert.match(snippet, /environment:\s*\n\s+(?:-\s*)?OKF_MCP_TOKEN/, 'snippet must configure OKF_MCP_TOKEN under environment');
+    assert.match(snippet, /\$\{OKF_MCP_TOKEN(?::-change-me)?\}|change-me/, 'OKF_MCP_TOKEN must use a placeholder rather than a hardcoded secret');
+});
+
+test('Go install hint states requires Go 1.27+', () => {
+    assert.ok(appJs.includes('requires Go 1.27+'), 'app.js must state requires Go 1.27+');
+    assert.ok(!appJs.includes('Go 1.24+'), 'app.js must not reference outdated Go 1.24+');
+});
+
+test('all local assets referenced by index.html and app.js exist in root and public/', () => {
+    const localAssets = new Set();
+
+    // Local href/src attributes in index.html
+    for (const match of indexHtml.matchAll(/(?:href|src)="([^"]+)"/g)) {
+        const ref = match[1];
+        if (ref.startsWith('#') || ref.startsWith('http://') || ref.startsWith('https://') || ref.startsWith('mailto:')) {
+            continue;
+        }
+        localAssets.add(ref.replace(/^\.?\//, ''));
+    }
+
+    // Same-origin og:image / meta URLs pointing to https://okfgo.dev/<asset>
+    for (const match of indexHtml.matchAll(/content="https:\/\/okfgo\.dev\/([^"]+)"/g)) {
+        localAssets.add(match[1]);
+    }
+
+    // Local ES module imports in app.js
+    for (const match of appJs.matchAll(/import\s+[\s\S]*?\s+from\s+["'](\.\/[^"']+)["']/g)) {
+        localAssets.add(match[1].replace(/^\.\//, ''));
+    }
+
+    assert.ok(localAssets.has('okf_concept_visual.jpg'), 'index.html should reference okf_concept_visual.jpg');
+    assert.ok(localAssets.has('okf-parser.js'), 'app.js should import okf-parser.js');
+
+    for (const asset of localAssets) {
+        const rootPath = resolve(rootDir, asset);
+        const publicPath = resolve(publicDir, asset);
+        assert.ok(existsSync(rootPath), `Missing root asset: ${asset}`);
+        assert.ok(existsSync(publicPath), `Missing public/ asset: ${asset}`);
+        assert.deepEqual(
+            readFileSync(publicPath),
+            readFileSync(rootPath),
+            `public/${asset} is out of sync with root ${asset}`
+        );
+    }
+
+    // Verify okf_concept_visual.jpg is a valid JPEG header
+    const jpgBytes = readFileSync(resolve(publicDir, 'okf_concept_visual.jpg'));
+    assert.ok(jpgBytes.length > 1000, 'okf_concept_visual.jpg should be non-empty');
+    assert.equal(jpgBytes[0], 0xff);
+    assert.equal(jpgBytes[1], 0xd8);
+    assert.equal(jpgBytes[2], 0xff);
+});

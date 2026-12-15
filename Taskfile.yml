@@ -18,7 +18,7 @@ tasks:
     cmds:
       - mkdir -p public public/wasm
       - |
-        for f in index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest; do
+        for f in index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest; do
           if [ -e "$f" ]; then
             cp "$f" public/
           fi
@@ -37,6 +37,13 @@ tasks:
           done
         fi
       - '[ -f ../okf/install.sh ] && cp ../okf/install.sh public/install.sh || true'
+      - node scripts/build-docs.mjs
+
+  test:
+    desc: Run local Node regression tests
+    deps: [sync]
+    cmds:
+      - node --test
 
   serve:
     desc: Run the site locally with instant reload on file edits (override via PORT=3000)

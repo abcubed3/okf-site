@@ -1,0 +1,409 @@
+[
+  {
+    "name": "init",
+    "aliases": [],
+    "group": "Authoring & Validation",
+    "usage": "okf init [path] [flags]",
+    "summary": "Scaffold a new OKF v0.3 knowledge bundle from embedded templates",
+    "description": "Initializes a new Open Knowledge Format (OKF v0.3) directory structure with a root index.md, starter concept files, and optional okf.yaml and .gitignore files.",
+    "flags": [
+      { "name": "--template", "shorthand": "", "default": "minimal", "description": "Starter template (minimal, analytics, service)" },
+      { "name": "--title", "shorthand": "", "default": "", "description": "Bundle title for root index.md" },
+      { "name": "--description", "shorthand": "", "default": "", "description": "Bundle description for root index.md" },
+      { "name": "--license", "shorthand": "", "default": "Apache-2.0", "description": "Bundle license for root index.md" },
+      { "name": "--with-config", "shorthand": "", "default": "false", "description": "Generate a commented okf.yaml configuration file" },
+      { "name": "--config-only", "shorthand": "", "default": "false", "description": "Generate only okf.yaml without overwriting bundle Markdown files" },
+      { "name": "--with-gitignore", "shorthand": "", "default": "false", "description": "Generate a .gitignore file for .okf/, .env, and docs/" },
+      { "name": "--force", "shorthand": "", "default": "false", "description": "Overwrite existing files" }
+    ],
+    "examples": [
+      { "label": "Create a minimal bundle in ./knowledge", "command": "okf init ./knowledge" },
+      { "label": "Scaffold an analytics bundle with okf.yaml and .gitignore", "command": "okf init ./knowledge --template analytics --with-config --with-gitignore" }
+    ]
+  },
+  {
+    "name": "lint",
+    "aliases": [],
+    "group": "Authoring & Validation",
+    "usage": "okf lint [path] [flags]",
+    "summary": "Validate an OKF knowledge bundle directory (defaults to '.')",
+    "description": "Validates OKF v0.3 frontmatter schemas, provenance, freshness dates, and relative Markdown links across a bundle. Supports optional in-place v0.3 migration and strict warning enforcement for CI.",
+    "flags": [
+      { "name": "--strict", "shorthand": "", "default": "false", "description": "Treat validation warnings as errors" },
+      { "name": "--migrate-v03", "shorthand": "", "default": "false", "description": "Migrate bundle in-place to OKF v0.3 conformance before linting" },
+      { "name": "--dry-run", "shorthand": "", "default": "false", "description": "Preview --migrate-v03 changes without writing files to disk" },
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL for remote resolution (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key for remote resolution" }
+    ],
+    "examples": [
+      { "label": "Validate a local bundle", "command": "okf lint ./knowledge" },
+      { "label": "Enforce strict validation in CI", "command": "okf lint ./knowledge --strict" },
+      { "label": "Preview OKF v0.3 migration without writing files", "command": "okf lint ./knowledge --migrate-v03 --dry-run" }
+    ]
+  },
+  {
+    "name": "inspect",
+    "aliases": [],
+    "group": "Authoring & Validation",
+    "usage": "okf inspect [flags] [path]",
+    "summary": "Inspect bundle summary metrics or filter concepts as JSON",
+    "description": "Loads an OKF bundle and outputs structured JSON summary metrics—including counts by type, status, trust tier, staleness, and custom x-* extension keys—or returns matching concepts when --filter is provided.",
+    "flags": [
+      { "name": "--filter", "shorthand": "", "default": "", "description": "Filter concepts (repeatable, combined with AND): type=<v>, status=<stable|draft|deprecated>, trust_tier=<unverified|machine-confirmed|human-reviewed>, extension_key=<x-...>, stable, draft, deprecated, unverified, superseded, stale, stale_within_30_days" }
+    ],
+    "examples": [
+      { "label": "Print bundle summary metrics as JSON", "command": "okf inspect ./knowledge" },
+      { "label": "List stale or unverified Metric concepts", "command": "okf inspect --filter type=Metric --filter unverified ./knowledge" },
+      { "label": "Find concepts expiring within 30 days", "command": "okf inspect --filter stale_within_30_days ./knowledge" }
+    ]
+  },
+  {
+    "name": "harvest",
+    "aliases": [],
+    "group": "Core Workflow",
+    "usage": "okf harvest <type> [flags]",
+    "summary": "Harvest metadata from db, openapi, proto, git, or web",
+    "description": "Extracts schemas, APIs, Protobuf definitions, Git repository structures, or web documentation into linked OKF v0.3 Markdown concept files. Supports optional Gemini AI enrichment to draft business descriptions.",
+    "subcommands": [
+      { "name": "db", "description": "Harvest table and column metadata from PostgreSQL, MySQL, BigQuery, or Cloud Spanner" },
+      { "name": "openapi", "description": "Harvest endpoints and schemas from an OpenAPI YAML/JSON specification" },
+      { "name": "proto", "description": "Harvest services and messages from .proto files" },
+      { "name": "git", "description": "Harvest concepts from a local Git repository" },
+      { "name": "web", "description": "Crawl and harvest documentation pages from a starting URL" }
+    ],
+    "flags": [
+      { "name": "--output", "shorthand": "", "default": "concepts", "description": "Output directory for generated concepts (all harvest subcommands)" },
+      { "name": "--dry-run", "shorthand": "", "default": "false", "description": "Preview harvest file actions without creating directories or writing files" },
+      { "name": "--force", "shorthand": "", "default": "false", "description": "Overwrite existing concept files without skipping" },
+      { "name": "--ai-enrich", "shorthand": "", "default": "false", "description": "Use AI (Gemini) to generate business descriptions or extract frontmatter" },
+      { "name": "--model", "shorthand": "", "default": "gemini-2.5-flash", "description": "Gemini model to use for curation" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "Gemini API key (overrides GEMINI_API_KEY env var)" },
+      { "name": "--driver", "shorthand": "", "default": "", "description": "[db] Database driver: 'postgres', 'spanner', 'bigquery', or 'mysql'" },
+      { "name": "--conn", "shorthand": "", "default": "", "description": "[db] Database connection string or GCP project ID" },
+      { "name": "--dataset", "shorthand": "", "default": "", "description": "[db] BigQuery dataset qualifier (required for bigquery)" },
+      { "name": "--schema", "shorthand": "", "default": "", "description": "[db] Database schema or database name (defaults to 'public' for postgres)" },
+      { "name": "--spec", "shorthand": "", "default": "", "description": "[openapi] Path to OpenAPI specification file (YAML/JSON)" },
+      { "name": "--path", "shorthand": "", "default": "", "description": "[proto] Path to .proto file or directory containing .proto files" },
+      { "name": "--repo", "shorthand": "", "default": ".", "description": "[git] Path to the local git repository" },
+      { "name": "--url", "shorthand": "", "default": "", "description": "[web] Starting URL to crawl (e.g., https://docs.example.com)" },
+      { "name": "--depth", "shorthand": "", "default": "1", "description": "[web] Maximum crawl depth" }
+    ],
+    "examples": [
+      { "label": "Harvest tables from PostgreSQL", "command": "okf harvest db --driver postgres --conn \"$DATABASE_URL\" --output ./knowledge/tables" },
+      { "label": "Harvest an OpenAPI spec with AI descriptions", "command": "okf harvest openapi --spec ./openapi.yaml --output ./knowledge/apis --ai-enrich" },
+      { "label": "Harvest a local Git repository", "command": "okf harvest git --repo . --output ./knowledge" },
+      { "label": "Harvest web docs up to depth 2", "command": "okf harvest web --url https://docs.example.com --depth 2 --output ./knowledge/web" }
+    ]
+  },
+  {
+    "name": "assemble",
+    "aliases": [],
+    "group": "Core Workflow",
+    "usage": "okf assemble <concept-id> [flags]",
+    "summary": "Assemble dynamic context from a concept ID via BFS within token budgets",
+    "description": "Builds the directed knowledge graph for an OKF bundle and performs deterministic Breadth-First Search (BFS) starting from <concept-id>, respecting depth, token, and character budgets. Outputs structured XML or Markdown ready for LLM prompts.",
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to the OKF knowledge bundle directory" },
+      { "name": "--depth", "shorthand": "", "default": "2", "description": "Maximum depth of link traversal" },
+      { "name": "--max-tokens", "shorthand": "", "default": "4000", "description": "Maximum token budget for assembled context (0 for unlimited)" },
+      { "name": "--token-encoding", "shorthand": "", "default": "o200k_base", "description": "Tokenizer encoding: 'o200k_base', 'cl100k_base', or 'heuristic'" },
+      { "name": "--max-chars", "shorthand": "", "default": "16000", "description": "Maximum character budget for assembled context (0 for unlimited)" },
+      { "name": "--direction", "shorthand": "", "default": "bidirectional", "description": "Link traversal direction: 'outbound', 'inbound', or 'bidirectional'" },
+      { "name": "--format", "shorthand": "", "default": "xml", "description": "Output format: 'xml' or 'markdown'" },
+      { "name": "--monitor", "shorthand": "", "default": "false", "description": "Display visual feedback showing context window consumption" },
+      { "name": "--output", "shorthand": "-o", "default": "", "description": "Write assembled context to a file path (use '-' for stdout)" },
+      { "name": "--copy", "shorthand": "", "default": "false", "description": "Copy assembled context to the system clipboard" },
+      { "name": "--remote", "shorthand": "", "default": "false", "description": "Run assemble in remote tracking mode" }
+    ],
+    "examples": [
+      { "label": "Assemble XML context within a 4,000-token budget", "command": "okf assemble tables/orders --bundle ./knowledge --max-tokens 4000" },
+      { "label": "Assemble Markdown context and copy to clipboard", "command": "okf assemble metrics/mrr --bundle ./knowledge --format markdown --copy" },
+      { "label": "Write outbound context to a file with budget monitor", "command": "okf assemble tables/orders --direction outbound --depth 3 --monitor -o context.xml" }
+    ]
+  },
+  {
+    "name": "mcp",
+    "aliases": ["server"],
+    "group": "AI & Serving",
+    "usage": "okf mcp [flags]",
+    "summary": "Start the OKF MCP (Model Context Protocol) Server",
+    "description": "Serves your OKF knowledge bundle to AI coding agents and MCP clients over Standard I/O or Streamable HTTP. Exposes list_concepts, search_concepts, get_concept, assemble_context, export_agent_skill, and ask_knowledge_base tools. Also invokable as 'okf server'.",
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to the OKF knowledge bundle directory (or <org>/<bundle> with --remote)" },
+      { "name": "--transport", "shorthand": "", "default": "stdio", "description": "Transport mode: 'stdio' or 'http'" },
+      { "name": "--bind", "shorthand": "", "default": "127.0.0.1", "description": "Host or IP address to bind the HTTP transport server" },
+      { "name": "--port", "shorthand": "", "default": "8080", "description": "Port for HTTP transport server" },
+      { "name": "--token", "shorthand": "", "default": "", "description": "Bearer token for HTTP transport authentication (overrides OKF_MCP_TOKEN)" },
+      { "name": "--remote", "shorthand": "", "default": "false", "description": "Proxy requests to the hosted MCP server on the OKF Hub" },
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key (overrides OKF_HUB_API_KEY and ~/.okf/config.json)" },
+      { "name": "--otel-endpoint", "shorthand": "", "default": "", "description": "OTLP endpoint URL or host:port for OpenTelemetry traces and metrics" },
+      { "name": "--otel-protocol", "shorthand": "", "default": "", "description": "OTLP transport protocol: 'http/protobuf' or 'grpc'" },
+      { "name": "--otel-service-name", "shorthand": "", "default": "", "description": "OpenTelemetry service.name resource attribute" },
+      { "name": "--otel-insecure", "shorthand": "", "default": "false", "description": "Allow insecure (non-TLS) OTLP connections" }
+    ],
+    "examples": [
+      { "label": "Start local MCP server over stdio", "command": "okf mcp --bundle ./knowledge --transport stdio" },
+      { "label": "Start authenticated HTTP MCP server", "command": "OKF_MCP_TOKEN=secret okf mcp --bundle ./knowledge --transport http --port 8080" },
+      { "label": "Proxy a remote OKF Hub bundle", "command": "okf mcp --remote --bundle acme/warehouse" }
+    ]
+  },
+  {
+    "name": "skill",
+    "aliases": [],
+    "group": "AI & Serving",
+    "usage": "okf skill <subcommand> [flags]",
+    "summary": "Manage AI Agent Skills (export bundle to SKILL.md, install official skill)",
+    "description": "Compiles an OKF knowledge bundle into a portable SKILL.md for coding agents or installs the official OKF authoring skill into your workspace for Claude Code, Cursor, Antigravity, or generic .agents/ directories.",
+    "subcommands": [
+      { "name": "export", "description": "Compile an OKF bundle into a domain-specific SKILL.md file" },
+      { "name": "install", "description": "Install the official OKF authoring skill into your workspace (alias: init)" }
+    ],
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "[export] Path to the OKF knowledge bundle directory" },
+      { "name": "--output", "shorthand": "", "default": "SKILL.md", "description": "[export] Output path for the generated SKILL.md file" },
+      { "name": "--name", "shorthand": "", "default": "", "description": "[export] Name of the skill (default inferred from bundle directory)" },
+      { "name": "--desc", "shorthand": "", "default": "", "description": "[export] Description for agent skill activation" },
+      { "name": "--tags", "shorthand": "", "default": "", "description": "[export] Comma-separated tag filter" },
+      { "name": "--types", "shorthand": "", "default": "", "description": "[export] Comma-separated type filter" },
+      { "name": "--no-attestations", "shorthand": "", "default": "false", "description": "[export] Exclude attested computations section" },
+      { "name": "--dir", "shorthand": "", "default": "", "description": "[install] Explicit target directory to install skill" },
+      { "name": "--platform", "shorthand": "", "default": "agents", "description": "[install] Target agent platform: 'agents', 'antigravity', 'claude', or 'cursor'" }
+    ],
+    "examples": [
+      { "label": "Install the official OKF skill for your workspace", "command": "okf skill install" },
+      { "label": "Compile a bundle into a domain SKILL.md", "command": "okf skill export --bundle ./knowledge --output .agents/skills/warehouse/SKILL.md --name warehouse" }
+    ]
+  },
+  {
+    "name": "agent",
+    "aliases": [],
+    "group": "AI & Serving",
+    "usage": "okf agent setup [flags]",
+    "summary": "Configure AI coding agents (install OKF skill and register MCP server)",
+    "description": "Automates onboarding for Claude Code, Claude Desktop, Cursor, and Antigravity by installing the OKF Agent Skill and registering the okf mcp server entry in the agent's MCP configuration file.",
+    "subcommands": [
+      { "name": "setup", "description": "Install OKF Agent Skill files and register the MCP server for target agents" }
+    ],
+    "flags": [
+      { "name": "--agent", "shorthand": "", "default": "auto", "description": "Target agent(s): claude, claude-desktop, cursor, antigravity, auto (comma-separated or repeated)" },
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to local OKF bundle directory, or <org>/<bundle> when --remote is set" },
+      { "name": "--remote", "shorthand": "", "default": "false", "description": "Register a remote OKF Hub bundle via okf mcp --remote" },
+      { "name": "--scope", "shorthand": "", "default": "project", "description": "Configuration scope: 'project' or 'global'" },
+      { "name": "--server-name", "shorthand": "", "default": "okf-knowledge", "description": "Server key name under mcpServers" },
+      { "name": "--dry-run", "shorthand": "", "default": "false", "description": "Print planned changes without writing to disk" },
+      { "name": "--skill-only", "shorthand": "", "default": "false", "description": "Only install Agent Skill files; skip MCP configuration" },
+      { "name": "--mcp-only", "shorthand": "", "default": "false", "description": "Only update MCP configuration; skip Agent Skill installation" },
+      { "name": "--no-backup", "shorthand": "", "default": "false", "description": "Do not create a .bak backup before modifying existing MCP config files" }
+    ],
+    "examples": [
+      { "label": "Auto-detect agents and configure project skill + MCP", "command": "okf agent setup --bundle ./knowledge" },
+      { "label": "Preview Cursor and Claude setup without modifying files", "command": "okf agent setup --agent claude,cursor --bundle ./knowledge --dry-run" }
+    ]
+  },
+  {
+    "name": "ask",
+    "aliases": [],
+    "group": "AI & Serving",
+    "usage": "okf ask \"<question>\" [flags]",
+    "summary": "Ask grounded questions over the OKF knowledge graph",
+    "description": "Selects relevant seed concepts from your OKF bundle, assembles bounded BFS graph context, and answers natural-language questions using Gemini with source citations and freshness metadata.",
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to the OKF knowledge bundle directory" },
+      { "name": "--seed", "shorthand": "", "default": "", "description": "Explicit seed concept ID" },
+      { "name": "--depth", "shorthand": "", "default": "2", "description": "Graph traversal depth" },
+      { "name": "--max-chars", "shorthand": "", "default": "16000", "description": "Maximum character budget" },
+      { "name": "--model", "shorthand": "", "default": "", "description": "Gemini model name" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "Gemini API key" },
+      { "name": "--raw", "shorthand": "", "default": "false", "description": "Output only raw answer without metadata headers" }
+    ],
+    "examples": [
+      { "label": "Ask a grounded question over ./knowledge", "command": "okf ask \"How do we calculate monthly recurring revenue?\" --bundle ./knowledge" },
+      { "label": "Anchor the answer to a specific seed concept", "command": "okf ask \"Which tables join to orders?\" --bundle ./knowledge --seed tables/orders --raw" }
+    ]
+  },
+  {
+    "name": "lsp",
+    "aliases": [],
+    "group": "Authoring & Validation",
+    "usage": "okf lsp",
+    "summary": "Start the OKF Language Server Protocol implementation",
+    "description": "Runs the OKF Language Server over stdin/stdout to provide real-time frontmatter diagnostics, schema validation, and link checking inside editors such as VS Code, Neovim, and Cursor.",
+    "flags": [],
+    "examples": [
+      { "label": "Start the OKF Language Server on stdio", "command": "okf lsp" }
+    ]
+  },
+  {
+    "name": "doc",
+    "aliases": [],
+    "group": "Core Workflow",
+    "usage": "okf doc [serve] [flags]",
+    "summary": "Compile or locally preview an OKF documentation portal with live reload",
+    "description": "Compiles an OKF bundle into a standalone interactive HTML documentation portal with an embedded concept graph visualizer. Use 'okf doc serve' or '--serve' for a local preview server with file watching and live reload.",
+    "subcommands": [
+      { "name": "serve", "description": "Build and serve the documentation portal locally with live reload" }
+    ],
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to the OKF knowledge bundle directory" },
+      { "name": "--output", "shorthand": "", "default": "docs", "description": "Output directory for generated documentation portal (temporary directory for 'doc serve')" },
+      { "name": "--serve", "shorthand": "", "default": "false", "description": "Start a local preview server with live reload after building" },
+      { "name": "--host", "shorthand": "", "default": "127.0.0.1", "description": "Host or IP address to bind the preview server" },
+      { "name": "--port", "shorthand": "", "default": "8080", "description": "Port for the preview server" },
+      { "name": "--no-open", "shorthand": "", "default": "false", "description": "Do not automatically open the browser when serving" },
+      { "name": "--no-watch", "shorthand": "", "default": "false", "description": "Disable file watching and live reload when serving" }
+    ],
+    "examples": [
+      { "label": "Compile static HTML graph docs", "command": "okf doc --bundle ./knowledge --output ./docs-out" },
+      { "label": "Preview docs locally with live reload", "command": "okf doc serve --bundle ./knowledge --port 8080" }
+    ]
+  },
+  {
+    "name": "sync",
+    "aliases": [],
+    "group": "Bundle Operations",
+    "usage": "okf sync [flags]",
+    "summary": "Start the bi-directional knowledge sync daemon",
+    "description": "Synchronizes OKF concepts with external knowledge sources defined in okf.yaml. Can run once, preview changes with --dry-run, or run continuously as a background daemon.",
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "Path to the OKF knowledge bundle directory" },
+      { "name": "--config", "shorthand": "", "default": "okf.yaml", "description": "Path to the sync configuration file" },
+      { "name": "--daemon", "shorthand": "", "default": "false", "description": "Run continuously as a daemon" },
+      { "name": "--interval", "shorthand": "", "default": "300", "description": "Sync interval in seconds (when running as daemon)" },
+      { "name": "--dry-run", "shorthand": "", "default": "false", "description": "Preview sync actions without writing to remote APIs or local files" }
+    ],
+    "examples": [
+      { "label": "Preview a one-shot sync", "command": "okf sync --bundle ./knowledge --config okf.yaml --dry-run" },
+      { "label": "Run sync continuously every 5 minutes", "command": "okf sync --bundle ./knowledge --daemon --interval 300" }
+    ]
+  },
+  {
+    "name": "export",
+    "aliases": [],
+    "group": "Bundle Operations",
+    "usage": "okf export <type> [flags]",
+    "summary": "Export OKF bundles to other structured metadata formats",
+    "description": "Converts an OKF knowledge bundle into JSON-LD (Schema.org / Linked Data) or delegates to Agent Skill export (SKILL.md).",
+    "subcommands": [
+      { "name": "jsonld", "description": "Export bundle concepts and relationships as a JSON-LD file" },
+      { "name": "skill", "description": "Export bundle as an Agent Skill SKILL.md (alias: agent-skill)" }
+    ],
+    "flags": [
+      { "name": "--bundle", "shorthand": "", "default": ".", "description": "[jsonld] Path to the OKF knowledge bundle directory" },
+      { "name": "--output", "shorthand": "", "default": "schema.jsonld", "description": "[jsonld] Output path for the generated JSON-LD schema file" }
+    ],
+    "examples": [
+      { "label": "Export a bundle to JSON-LD", "command": "okf export jsonld --bundle ./knowledge --output schema.jsonld" },
+      { "label": "Export a bundle to SKILL.md", "command": "okf export skill --bundle ./knowledge --output SKILL.md" }
+    ]
+  },
+  {
+    "name": "diff",
+    "aliases": [],
+    "group": "Bundle Operations",
+    "usage": "okf diff <bundle-path-a> <bundle-path-b>",
+    "summary": "Compare two OKF bundles for drift",
+    "description": "Compares two OKF bundle directories and reports added, removed, and modified concepts so teams can review metadata drift across environments or branches.",
+    "flags": [],
+    "examples": [
+      { "label": "Compare two local bundle snapshots", "command": "okf diff ./knowledge-prev ./knowledge-next" }
+    ]
+  },
+  {
+    "name": "merge",
+    "aliases": [],
+    "group": "Bundle Operations",
+    "usage": "okf merge <bundle-path-source> <bundle-path-target> [flags]",
+    "summary": "Merge two OKF bundles together",
+    "description": "Combines two OKF knowledge bundles into a single output directory using a deterministic conflict resolution strategy (union, ours, or theirs).",
+    "flags": [
+      { "name": "--strategy", "shorthand": "", "default": "union", "description": "Merge strategy: 'union', 'ours', or 'theirs'" },
+      { "name": "--output", "shorthand": "", "default": "", "description": "Output directory for the merged bundle (defaults to source bundle path)" }
+    ],
+    "examples": [
+      { "label": "Merge two bundles into a combined directory", "command": "okf merge ./knowledge-core ./knowledge-finance --strategy union --output ./knowledge-merged" }
+    ]
+  },
+  {
+    "name": "auth",
+    "aliases": [],
+    "group": "OKF Hub",
+    "usage": "okf auth login [flags]",
+    "summary": "Login to the OKF Hub and save API Key locally",
+    "description": "Authenticates the CLI with the OKF Hub and saves credentials locally in ~/.okf/config.json for publish, push, pull, search, and remote MCP operations.",
+    "subcommands": [
+      { "name": "login", "description": "Save an OKF Hub API key via interactive prompt or --token flag" }
+    ],
+    "flags": [
+      { "name": "--token", "shorthand": "", "default": "", "description": "[login] OKF Hub API Key (if you prefer not to use the interactive prompt)" }
+    ],
+    "examples": [
+      { "label": "Authenticate interactively", "command": "okf auth login" },
+      { "label": "Authenticate non-interactively in CI", "command": "okf auth login --token \"$OKF_HUB_API_KEY\"" }
+    ]
+  },
+  {
+    "name": "publish",
+    "aliases": [],
+    "group": "OKF Hub",
+    "usage": "okf publish [path] [flags]",
+    "summary": "Publish an OKF bundle to the Hub",
+    "description": "Packages and publishes a validated OKF knowledge bundle to the OKF Hub under a canonical <org>/<bundle> identifier.",
+    "flags": [
+      { "name": "--id", "shorthand": "", "default": "", "description": "Canonical Hub bundle ID (<org>/<bundle>)" },
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key (overrides env and config)" }
+    ],
+    "examples": [
+      { "label": "Publish ./knowledge to OKF Hub", "command": "okf publish ./knowledge --id acme/warehouse" }
+    ]
+  },
+  {
+    "name": "push",
+    "aliases": [],
+    "group": "OKF Hub",
+    "usage": "okf push [path] [flags]",
+    "summary": "Push incremental updates to an OKF bundle",
+    "description": "Pushes incremental changes from a local OKF bundle directory to an existing bundle on the OKF Hub.",
+    "flags": [
+      { "name": "--id", "shorthand": "", "default": "", "description": "Canonical Hub bundle ID (<org>/<bundle>)" },
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key (overrides env and config)" }
+    ],
+    "examples": [
+      { "label": "Push updates to an existing Hub bundle", "command": "okf push ./knowledge --id acme/warehouse" }
+    ]
+  },
+  {
+    "name": "pull",
+    "aliases": [],
+    "group": "OKF Hub",
+    "usage": "okf pull <uri> [flags]",
+    "summary": "Pull an OKF bundle from the Hub",
+    "description": "Downloads a published OKF bundle from the OKF Hub into your local workspace.",
+    "flags": [
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key (overrides env and config)" }
+    ],
+    "examples": [
+      { "label": "Pull a bundle from OKF Hub", "command": "okf pull acme/warehouse" }
+    ]
+  },
+  {
+    "name": "search",
+    "aliases": [],
+    "group": "OKF Hub",
+    "usage": "okf search [query] [flags]",
+    "summary": "Search public and private OKF bundles on the Hub",
+    "description": "Queries the OKF Hub catalog for public and private knowledge bundles by keyword or tag.",
+    "flags": [
+      { "name": "--tag", "shorthand": "", "default": "", "description": "Filter search by tag" },
+      { "name": "--host", "shorthand": "", "default": "", "description": "OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json)" },
+      { "name": "--api-key", "shorthand": "", "default": "", "description": "OKF Hub API Key" }
+    ],
+    "examples": [
+      { "label": "Search OKF Hub bundles by keyword", "command": "okf search billing" },
+      { "label": "Filter Hub search by tag", "command": "okf search --tag analytics" }
+    ]
+  }
+]

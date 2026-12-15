@@ -8,6 +8,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sync public assets
+        run: |
+          mkdir -p public public/wasm
+          cp -r index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          cp -r wasm/* public/wasm/ 2>/dev/null || true
+          curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
+      - name: Run regression tests
+        run: node --test
 
       - id: auth
         uses: google-github-actions/auth@v3
@@ -24,6 +35,7 @@ jobs:
             --source . \
             --region us-east4 \
             --allow-unauthenticated \
+            --no-cpu-throttling \
             --set-env-vars GA_MEASUREMENT_ID=${{ secrets.GA_MEASUREMENT_ID }},GA_API_SECRET=${{ secrets.GA_API_SECRET }}
 
       - run: |
@@ -31,6 +43,7 @@ jobs:
           cp -r index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
           cp -r wasm/* public/wasm/ 2>/dev/null || true
           curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
+          node scripts/build-docs.mjs
       
       - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
         with:
