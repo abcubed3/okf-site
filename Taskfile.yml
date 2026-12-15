@@ -36,7 +36,13 @@ tasks:
             fi
           done
         fi
-      - '[ -f ../okf/install.sh ] && cp ../okf/install.sh public/install.sh || true'
+      - |
+        if [ -f ../okf/install.sh ]; then
+          sh -n ../okf/install.sh
+          cp ../okf/install.sh public/install.sh
+        else
+          sh ./scripts/fetch-install.sh
+        fi
       - node scripts/build-docs.mjs
 
   test:

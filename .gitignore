@@ -67,3 +67,6 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Fetched from abcubed3/okf at build/sync time
+public/install.sh

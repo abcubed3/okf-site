@@ -3,8 +3,27 @@ on:
   push:
     branches:
       - main
+  repository_dispatch:
+    types:
+      - okf-installer-updated
+  workflow_dispatch:
+    inputs:
+      okf_sha:
+        description: 'Optional abcubed3/okf commit SHA to pin install.sh (defaults to latest main commit)'
+        required: false
+        type: string
+      okf_sha256:
+        description: 'Optional expected SHA-256 digest for install.sh'
+        required: false
+        type: string
+
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: false
+
 jobs:
-  build_and_deploy:
+  deploy_telemetry:
+    if: github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -16,7 +35,6 @@ jobs:
           mkdir -p public public/wasm
           cp -r index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
           cp -r wasm/* public/wasm/ 2>/dev/null || true
-          curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
       - name: Run regression tests
         run: node --test
 
@@ -38,13 +56,34 @@ jobs:
             --no-cpu-throttling \
             --set-env-vars GA_MEASUREMENT_ID=${{ secrets.GA_MEASUREMENT_ID }},GA_API_SECRET=${{ secrets.GA_API_SECRET }}
 
-      - run: |
+  deploy_hosting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Stage static site and WASM assets
+        run: |
           mkdir -p public public/wasm
-          cp -r index.html style.css app.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
+          cp -r index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
           cp -r wasm/* public/wasm/ 2>/dev/null || true
-          curl -sSfL https://raw.githubusercontent.com/abcubed3/okf/main/install.sh -o public/install.sh
-          node scripts/build-docs.mjs
-      
+
+      - name: Build docs
+        run: node scripts/build-docs.mjs
+
+      - name: Run regression tests
+        run: node --test
+
+      - name: Fetch and verify commit-pinned install.sh
+        env:
+          OKF_SHA: ${{ github.event.client_payload.sha || inputs.okf_sha }}
+          OKF_SHA256: ${{ github.event.client_payload.sha256 || inputs.okf_sha256 }}
+          REQUIRE_PINNED: ${{ github.event_name == 'repository_dispatch' && '1' || '0' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: sh ./scripts/fetch-install.sh
+
       - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
