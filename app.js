@@ -1,23 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+import { evaluateTrust } from "./okf-parser.js";
 
 // ==========================================
 // OKF-go CLI Homepage Interactive Logic
 // Install Switcher, CLI Preview, Integrations, BFS Graph & Playground
 // ==========================================
 
-document.addEventListener('DOMContentLoaded', async () => {
-    // Initialize Firebase Analytics when hosted on Firebase Hosting; degrade gracefully in local previews.
-    try {
-        const res = await fetch('/__/firebase/init.json');
-        if (res.ok) {
-            const firebaseConfig = await res.json();
-            const app = initializeApp(firebaseConfig);
-            getAnalytics(app);
-        }
-    } catch (_) {
-        // Running outside Firebase Hosting (e.g., local static server)
-    }
+document.addEventListener('DOMContentLoaded', () => {
 
     // Helper: accessible keyboard arrow navigation for tablists
     function enableTablistKeyboardNav(tabs) {
@@ -53,16 +43,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     const copyButtons = document.querySelectorAll('.btn-copy');
     copyButtons.forEach(button => {
         button.addEventListener('click', () => {
-            const targetId = button.getAttribute('data-copy-target');
-            let targetEl = targetId ? document.getElementById(targetId) : button.previousElementSibling;
+            const directText = button.getAttribute('data-copy-text');
+            let textToCopy = directText ? directText.trim() : '';
 
-            if (targetEl && targetEl.tagName === 'PRE') {
-                const codeEl = targetEl.querySelector('code');
-                if (codeEl) targetEl = codeEl;
+            if (!textToCopy) {
+                const targetId = button.getAttribute('data-copy-target');
+                let targetEl = targetId ? document.getElementById(targetId) : button.previousElementSibling;
+
+                if (targetEl && targetEl.tagName === 'PRE') {
+                    const codeEl = targetEl.querySelector('code');
+                    if (codeEl) targetEl = codeEl;
+                }
+                if (!targetEl) return;
+                textToCopy = targetEl.innerText.trim();
             }
-            if (!targetEl) return;
 
-            navigator.clipboard.writeText(targetEl.innerText.trim())
+            if (!textToCopy) return;
+
+            navigator.clipboard.writeText(textToCopy)
                 .then(() => {
                     const copyText = button.querySelector('.copy-text');
                     const copyIcon = button.querySelector('.copy-icon');
@@ -96,20 +94,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         shell: {
             cmd: 'curl -sSfL https://okfgo.dev/install.sh | sh',
             multiline: false,
-            hint: 'Installs a single zero-dependency binary. Windows & Linux archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
+            hint: 'Installs a SHA-256 verified, zero-dependency binary. Pre-built archives are also on <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
+        },
+        docker: {
+            cmd: 'docker run --rm -v "$(pwd):/bundle:ro" ghcr.io/abcubed3/okf:latest lint /bundle',
+            multiline: false,
+            hint: 'Runs the official container image from <a href="https://ghcr.io/abcubed3/okf" target="_blank" rel="noopener noreferrer">GitHub Container Registry</a> against your local bundle.'
+        },
+        windows: {
+            cmd: 'curl -sSfL https://okfgo.dev/install.sh | sh',
+            multiline: false,
+            hint: 'Run in <strong>Git Bash</strong> (or WSL) to install the SHA-256 verified <code>okf.exe</code> binary, or download the pre-built Windows archive from <a href="https://github.com/abcubed3/okf/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.'
         },
         go: {
             cmd: 'go install github.com/abcubed3/okf/cmd/okf@latest',
             multiline: false,
-            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.24+).'
+            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.27+).'
         },
         agent: {
             cmd: `Install OKF in this workspace:
 1. Install the CLI via 'curl -sSfL https://okfgo.dev/install.sh | sh' (or 'go install github.com/abcubed3/okf/cmd/okf@latest').
-2. Install the workspace Agent Skill with 'okf skill install'.
-3. Verify with 'okf --help' and report the installed version and skill path.`,
+2. Configure the workspace Agent Skill and MCP server with 'okf agent setup --agent auto --bundle ./knowledge'.
+3. Verify with 'okf --help' and report the installed version and configured integrations.`,
             multiline: true,
-            hint: 'Paste this prompt into Claude Code, Cursor, or Antigravity to set up both the CLI and Agent Skill automatically.'
+            hint: 'Paste this prompt into Claude Code, Cursor, or Antigravity to install the CLI, Agent Skill, and MCP server automatically.'
         }
     };
 
@@ -202,10 +210,15 @@ Use the human-reviewed attestation query (<span class="ansi-cyan">finance@compan
     };
 
     let typingTimeoutId = null;
+    const terminalCopyBtn = document.getElementById('btn-copy-terminal');
 
     function runTerminalSimulation(tabId) {
         const script = terminalScripts[tabId];
         if (!script || !terminalCommandText || !terminalOutputText) return;
+
+        if (terminalCopyBtn) {
+            terminalCopyBtn.setAttribute('data-copy-text', script.command);
+        }
 
         if (typingTimeoutId) {
             clearTimeout(typingTimeoutId);
@@ -257,15 +270,13 @@ Use the human-reviewed attestation query (<span class="ansi-cyan">finance@compan
     // 4. INTEGRATIONS TAB SWITCHER
     const integrationSnippets = {
         mcp: {
-            desc: 'Add OKF to Claude Desktop, Cursor, or Antigravity to expose <code>list_concepts</code>, <code>search_concepts</code>, <code>get_concept</code>, <code>assemble_context</code>, <code>export_agent_skill</code>, and <code>ask_knowledge_base</code>.',
-            code: `{
-  "mcpServers": {
-    "okf-knowledge": {
-      "command": "okf",
-      "args": ["mcp", "--bundle", "./knowledge"]
-    }
-  }
-}`
+            desc: 'Automatically install workspace skills and register the local OKF MCP server for Claude Code, Claude Desktop, Cursor, or Antigravity.',
+            code: `# Install skills and register MCP for Claude Code and Cursor
+okf agent setup --agent claude,cursor --bundle ./knowledge
+
+# Preview changes safely without modifying any files
+okf agent setup --agent auto --bundle ./knowledge --dry-run`,
+            note: 'Need manual configuration for a custom MCP client? Add an <code>mcpServers</code> entry for <code>"okf-knowledge"</code> with <code>"command": "okf"</code> and <code>"args": ["mcp", "--bundle", "./knowledge"]</code> to your <code>mcp.json</code>.'
         },
         skill: {
             desc: 'Install the official OKF authoring skill into your workspace, or compile your own bundle into a domain <code>SKILL.md</code>.',
@@ -294,7 +305,9 @@ jobs:
             code: `services:
   okf-mcp:
     image: ghcr.io/abcubed3/okf:latest
-    command: ["mcp", "--bundle", "/bundle", "--transport", "http", "--port", "8080"]
+    command: mcp --bundle /bundle --transport http --bind 0.0.0.0 --port 8080
+    environment:
+      OKF_MCP_TOKEN: "\${OKF_MCP_TOKEN:-change-me}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -305,6 +318,7 @@ jobs:
     const integrationTabs = Array.from(document.querySelectorAll('.integration-tab'));
     const integrationDescEl = document.getElementById('integration-desc');
     const integrationCodeEl = document.getElementById('integration-code');
+    const integrationNoteEl = document.getElementById('integration-note');
     const integrationPanelEl = document.getElementById('integration-panel');
 
     if (integrationTabs.length && integrationDescEl && integrationCodeEl) {
@@ -327,6 +341,15 @@ jobs:
 
                 integrationDescEl.innerHTML = item.desc;
                 integrationCodeEl.textContent = item.code;
+                if (integrationNoteEl) {
+                    if (item.note) {
+                        integrationNoteEl.innerHTML = item.note;
+                        integrationNoteEl.hidden = false;
+                    } else {
+                        integrationNoteEl.innerHTML = '';
+                        integrationNoteEl.hidden = true;
+                    }
+                }
             });
         });
     }
@@ -893,6 +916,8 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 section = 'sources';
             } else if (trimmed.startsWith('generated:')) {
                 section = 'generated';
+                const inlineGenAt = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (inlineGenAt) generatedAt = inlineGenAt[1] ?? inlineGenAt[2] ?? inlineGenAt[3];
             } else if (trimmed.startsWith('verified:')) {
                 section = 'verified';
                 currentVerified = null;
@@ -913,18 +938,18 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 }
             }
             if (section === 'generated' && !trimmed.startsWith('generated:')) {
-                const m = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (m) generatedAt = m[1];
+                const m = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (m) generatedAt = m[1] ?? m[2] ?? m[3];
             }
             if (section === 'verified' && !trimmed.startsWith('verified:')) {
                 if (trimmed.startsWith('-') || !currentVerified) {
                     currentVerified = { by: '', at: null };
                     verifiedEntries.push(currentVerified);
                 }
-                const byM = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                if (byM) currentVerified.by = byM[1];
-                const atM = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (atM) currentVerified.at = atM[1];
+                const byM = trimmed.match(/\bby:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (byM) currentVerified.by = byM[1] ?? byM[2] ?? byM[3];
+                const atM = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (atM) currentVerified.at = atM[1] ?? atM[2] ?? atM[3];
             }
 
             const isIndented = /^\s/.test(line);
@@ -981,21 +1006,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         const slug = String(fm.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'untitled';
         const conceptId = `${folder}/${slug}`;
 
-        const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
-        const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
-        const currentEntries = validEntries.filter(entry => {
-            if (Number.isNaN(genMs)) return true;
-            if (!entry.at) return false;
-            const verMs = Date.parse(entry.at);
-            return !Number.isNaN(verMs) && verMs >= genMs;
-        });
-
-        let trustTier = 'unverified';
-        if (currentEntries.length > 0) {
-            trustTier = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'))
-                ? 'human-reviewed'
-                : 'machine-confirmed';
-        }
+        const trust = evaluateTrust(verifiedEntries, generatedAt);
 
         const links = [];
         const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
@@ -1024,9 +1035,11 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             supersededBy: fm.superseded_by || '',
             staleAfter: fm.stale_after || '',
             isStale: false,
-            trustTier,
-            currentVerifiers: currentEntries.map(e => e.by),
-            hasOutdatedVerification: validEntries.length > 0 && currentEntries.length === 0,
+            trustTier: trust.trustTier,
+            currentVerifiers: trust.currentEntries.map(e => e.by),
+            hasOutdatedVerification: trust.hasOutdatedVerifications,
+            invalidGeneratedAt: trust.invalidGeneratedAt,
+            trustDisplayText: trust.displayText,
             resource: fm.resource || '',
             tags: Array.isArray(fm.tags) ? fm.tags : (fm.tags ? [fm.tags] : []),
             sources: sourcesList,
@@ -1161,13 +1174,19 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         }
 
         if (outVerified) {
-            let verText = res.trustTier || 'unverified';
-            if (res.currentVerifiers && res.currentVerifiers.length > 0) {
-                verText += ` (${res.currentVerifiers.join(', ')})`;
-            } else if (res.hasOutdatedVerification) {
-                verText += ' (outdated: verified.at < generated.at)';
+            if (res.trustDisplayText) {
+                outVerified.textContent = res.trustDisplayText;
+            } else {
+                let verText = res.trustTier || 'unverified';
+                if (res.currentVerifiers && res.currentVerifiers.length > 0) {
+                    verText += ` (${res.currentVerifiers.join(', ')})`;
+                } else if (res.invalidGeneratedAt) {
+                    verText += ' (invalid generated.at timestamp)';
+                } else if (res.hasOutdatedVerification) {
+                    verText += ' (outdated: verified.at < generated.at)';
+                }
+                outVerified.textContent = verText;
             }
-            outVerified.textContent = verText;
         }
 
         if (outResource) outResource.textContent = res.resource || 'None';
@@ -1612,5 +1631,416 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             }, { rootMargin: '250px 0px' });
             observer.observe(playgroundSection);
         }
+    }
+
+    // 7. COMMAND-PALETTE SEARCH MODAL (Cmd+K / Ctrl+K)
+    const searchModal = document.getElementById('search-modal');
+    const searchInput = document.getElementById('search-modal-input');
+    const searchResultsEl = document.getElementById('search-results');
+    const searchClearBtn = document.getElementById('search-clear-btn');
+    const searchEscBtn = document.getElementById('search-esc-btn');
+    const searchResultCount = document.getElementById('search-result-count');
+    const openSearchBtns = [
+        document.getElementById('open-search-btn'),
+        document.getElementById('mobile-search-btn')
+    ].filter(Boolean);
+
+    // Show OS-appropriate shortcut hint
+    const isMac = /Mac|iPhone|iPod|iPad/i.test(navigator.platform || navigator.userAgent || '');
+    document.querySelectorAll('[data-search-kbd]').forEach(kbd => {
+        kbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+    });
+
+    if (searchModal && searchInput && searchResultsEl) {
+        let searchIndex = null;
+        let searchLoadPromise = null;
+        let flatResults = [];
+        let activeResultIdx = 0;
+        let lastFocusedEl = null;
+
+        async function ensureSearchIndex() {
+            if (searchIndex) return searchIndex;
+            if (!searchLoadPromise) {
+                searchLoadPromise = fetch('/search-index.json')
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.json();
+                    })
+                    .then(data => {
+                        searchIndex = Array.isArray(data) ? data : [];
+                        return searchIndex;
+                    })
+                    .catch(err => {
+                        console.error('Failed to load search index:', err);
+                        searchLoadPromise = null;
+                        return [];
+                    });
+            }
+            return searchLoadPromise;
+        }
+
+        function scoreItem(item, query) {
+            if (!query) {
+                if (item.type === 'cli') {
+                    const featured = ['assemble', 'harvest', 'inspect', 'lint', 'mcp'];
+                    const idx = featured.indexOf(item.command);
+                    return idx >= 0 ? 500 - idx * 10 : 100;
+                }
+                if (item.type === 'guide') return 80;
+                return 40;
+            }
+
+            const q = query.toLowerCase().trim();
+            const tokens = q.split(/\s+/).filter(Boolean);
+            const cmd = (item.command || '').toLowerCase();
+            const aliases = (item.aliases || []).map(a => a.toLowerCase());
+            const title = (item.title || '').toLowerCase();
+            const summary = (item.summary || '').toLowerCase();
+            const flags = (item.flags || []).map(f => f.toLowerCase());
+            const headings = (item.headings || []).map(h => h.toLowerCase());
+
+            const haystack = [cmd, ...aliases, title, summary, ...flags, ...headings].join(' ');
+            for (const tok of tokens) {
+                if (!haystack.includes(tok)) return 0;
+            }
+
+            let score = 0;
+            const normalizedQ = q.replace(/^okf\s+/, '');
+            if (cmd && (cmd === normalizedQ || `okf ${cmd}` === q)) score += 1000;
+            else if (aliases.includes(normalizedQ)) score += 900;
+            else if (cmd && cmd.startsWith(normalizedQ)) score += 600;
+
+            for (const f of flags) {
+                const flagParts = f.split(/\s+/);
+                if (flagParts.includes(q) || flagParts.includes(`--${q.replace(/^-+/, '')}`)) {
+                    score += 550;
+                    break;
+                }
+                if (f.includes(q)) {
+                    score += 350;
+                    break;
+                }
+            }
+
+            if (title.includes(q)) score += 250;
+            if (headings.some(h => h.includes(q))) score += 150;
+            if (summary.includes(q)) score += 100;
+
+            for (const tok of tokens) {
+                if (cmd === tok) score += 200;
+                else if (cmd && cmd.includes(tok)) score += 90;
+                if (flags.some(f => f.includes(tok))) score += 120;
+                if (title.includes(tok)) score += 60;
+                if (summary.includes(tok)) score += 30;
+            }
+
+            return score;
+        }
+
+        function iconSvgForType(type) {
+            if (type === 'cli') {
+                return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>';
+            }
+            if (type === 'guide') {
+                return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>';
+            }
+            return '<svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>';
+        }
+
+        function updateActiveRow() {
+            const links = searchResultsEl.querySelectorAll('.search-result-item');
+            links.forEach((el, idx) => {
+                const isActive = idx === activeResultIdx;
+                el.classList.toggle('active', isActive);
+                el.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) {
+                    el.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function renderSearchResults(query) {
+            const q = query.trim();
+            if (searchClearBtn) searchClearBtn.hidden = q.length === 0;
+
+            if (!searchIndex) {
+                searchResultsEl.innerHTML = '<div class="search-empty">Loading search index...</div>';
+                if (searchResultCount) searchResultCount.textContent = '';
+                return;
+            }
+
+            const scored = searchIndex
+                .map(item => ({ item, score: scoreItem(item, q) }))
+                .filter(entry => entry.score > 0)
+                .sort((a, b) => b.score - a.score);
+
+            const groupOrder = ['CLI Commands', 'Guides', 'Sections'];
+            const grouped = new Map();
+            groupOrder.forEach(g => grouped.set(g, []));
+
+            const limitPerGroup = q ? 8 : 5;
+            for (const { item } of scored) {
+                const groupName = item.group || 'Guides';
+                if (!grouped.has(groupName)) grouped.set(groupName, []);
+                const arr = grouped.get(groupName);
+                if (arr.length < limitPerGroup) arr.push(item);
+            }
+
+            flatResults = [];
+            searchResultsEl.innerHTML = '';
+
+            for (const [groupName, items] of grouped.entries()) {
+                if (!items.length) continue;
+                const groupEl = document.createElement('div');
+                groupEl.className = 'search-group';
+
+                const heading = document.createElement('div');
+                heading.className = 'search-group-title';
+                heading.textContent = groupName;
+                groupEl.appendChild(heading);
+
+                const ul = document.createElement('ul');
+                ul.className = 'search-group-list';
+
+                items.forEach(item => {
+                    const globalIdx = flatResults.length;
+                    flatResults.push(item);
+
+                    const li = document.createElement('li');
+                    const link = document.createElement('a');
+                    link.href = item.url;
+                    link.className = 'search-result-item';
+                    link.setAttribute('role', 'option');
+                    link.setAttribute('data-result-index', String(globalIdx));
+
+                    const left = document.createElement('div');
+                    left.className = 'search-result-left';
+
+                    const icon = document.createElement('div');
+                    icon.className = 'search-result-icon';
+                    icon.innerHTML = iconSvgForType(item.type);
+
+                    const text = document.createElement('div');
+                    text.className = 'search-result-text';
+
+                    const titleEl = document.createElement('div');
+                    titleEl.className = item.type === 'cli' ? 'search-result-title is-mono' : 'search-result-title';
+                    titleEl.textContent = item.title;
+
+                    const summaryEl = document.createElement('div');
+                    summaryEl.className = 'search-result-summary';
+                    summaryEl.textContent = item.summary;
+
+                    text.appendChild(titleEl);
+                    text.appendChild(summaryEl);
+                    left.appendChild(icon);
+                    left.appendChild(text);
+                    link.appendChild(left);
+
+                    if (item.badge) {
+                        const badge = document.createElement('span');
+                        badge.className = 'search-result-badge';
+                        badge.textContent = item.badge;
+                        link.appendChild(badge);
+                    }
+
+                    link.addEventListener('mouseenter', () => {
+                        activeResultIdx = globalIdx;
+                        updateActiveRow();
+                    });
+                    link.addEventListener('click', () => {
+                        closeSearchModal(false);
+                    });
+
+                    li.appendChild(link);
+                    ul.appendChild(li);
+                });
+
+                groupEl.appendChild(ul);
+                searchResultsEl.appendChild(groupEl);
+            }
+
+            if (flatResults.length === 0) {
+                searchResultsEl.innerHTML = `<div class="search-empty">No matching commands, flags, or guides for "${q.replace(/</g, '&lt;')}".</div>`;
+                if (searchResultCount) searchResultCount.textContent = '0 results';
+            } else {
+                activeResultIdx = 0;
+                updateActiveRow();
+                if (searchResultCount) {
+                    searchResultCount.textContent = `${flatResults.length} ${flatResults.length === 1 ? 'result' : 'results'}`;
+                }
+            }
+        }
+
+        async function openSearchModal() {
+            lastFocusedEl = document.activeElement;
+            closeMobileDrawer(false);
+            searchModal.hidden = false;
+            document.body.style.overflow = 'hidden';
+            searchInput.focus();
+            searchInput.select();
+            renderSearchResults(searchInput.value);
+            await ensureSearchIndex();
+            renderSearchResults(searchInput.value);
+        }
+
+        function closeSearchModal(restoreFocus = true) {
+            if (searchModal.hidden) return;
+            searchModal.hidden = true;
+            document.body.style.overflow = '';
+            if (restoreFocus && lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                lastFocusedEl.focus();
+            }
+        }
+
+        openSearchBtns.forEach(btn => btn.addEventListener('click', openSearchModal));
+        if (searchEscBtn) searchEscBtn.addEventListener('click', () => closeSearchModal(true));
+        if (searchClearBtn) {
+            searchClearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                renderSearchResults('');
+                searchInput.focus();
+            });
+        }
+
+        searchModal.addEventListener('click', (e) => {
+            if (e.target === searchModal) closeSearchModal(true);
+        });
+
+        searchInput.addEventListener('input', () => {
+            renderSearchResults(searchInput.value);
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (flatResults.length) {
+                    activeResultIdx = (activeResultIdx + 1) % flatResults.length;
+                    updateActiveRow();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (flatResults.length) {
+                    activeResultIdx = (activeResultIdx - 1 + flatResults.length) % flatResults.length;
+                    updateActiveRow();
+                }
+            } else if (e.key === 'Enter') {
+                if (flatResults.length && flatResults[activeResultIdx]) {
+                    e.preventDefault();
+                    const targetUrl = flatResults[activeResultIdx].url;
+                    closeSearchModal(false);
+                    window.location.href = targetUrl;
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeSearchModal(true);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (searchModal.hidden) {
+                    openSearchModal();
+                } else {
+                    closeSearchModal(true);
+                }
+            } else if (e.key === 'Escape' && !searchModal.hidden) {
+                e.preventDefault();
+                closeSearchModal(true);
+            }
+        });
+    }
+
+    // 8. MOBILE NAVIGATION DRAWER
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileDrawerBackdrop = document.getElementById('mobile-drawer-backdrop');
+    const mobileDrawerClose = document.getElementById('mobile-drawer-close');
+
+    function closeMobileDrawer(restoreFocus = true) {
+        if (!mobileDrawerBackdrop || mobileDrawerBackdrop.hidden) return;
+        mobileDrawerBackdrop.hidden = true;
+        document.body.style.overflow = '';
+        if (mobileMenuBtn) {
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) mobileMenuBtn.focus();
+        }
+    }
+
+    function openMobileDrawer() {
+        if (!mobileDrawerBackdrop) return;
+        mobileDrawerBackdrop.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'true');
+        if (mobileDrawerClose) mobileDrawerClose.focus();
+    }
+
+    if (mobileMenuBtn && mobileDrawerBackdrop) {
+        mobileMenuBtn.addEventListener('click', () => {
+            if (mobileDrawerBackdrop.hidden) {
+                openMobileDrawer();
+            } else {
+                closeMobileDrawer(true);
+            }
+        });
+
+        if (mobileDrawerClose) {
+            mobileDrawerClose.addEventListener('click', () => closeMobileDrawer(true));
+        }
+
+        mobileDrawerBackdrop.addEventListener('click', (e) => {
+            if (e.target === mobileDrawerBackdrop) closeMobileDrawer(true);
+        });
+
+        mobileDrawerBackdrop.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => closeMobileDrawer(false));
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !mobileDrawerBackdrop.hidden) {
+                e.preventDefault();
+                closeMobileDrawer(true);
+            }
+        });
+
+        const desktopMediaQuery = window.matchMedia('(min-width: 769px)');
+        const handleViewportChange = (e) => {
+            if (e.matches && !mobileDrawerBackdrop.hidden) {
+                closeMobileDrawer(false);
+            }
+        };
+        if (typeof desktopMediaQuery.addEventListener === 'function') {
+            desktopMediaQuery.addEventListener('change', handleViewportChange);
+        } else if (typeof desktopMediaQuery.addListener === 'function') {
+            desktopMediaQuery.addListener(handleViewportChange);
+        }
+    }
+
+    // Defer Firebase Analytics initialization until after interactive UI setup completes;
+    // degrades gracefully outside Firebase Hosting or when blocked by privacy extensions.
+    async function initFirebaseAnalytics() {
+        try {
+            const res = await fetch('/__/firebase/init.json');
+            if (!res.ok) return;
+            const firebaseConfig = await res.json();
+            const [{ initializeApp }, { getAnalytics }] = await Promise.all([
+                import('https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'),
+                import('https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js'),
+            ]);
+            const app = initializeApp(firebaseConfig);
+            getAnalytics(app);
+        } catch (_) {
+            // Running outside Firebase Hosting (e.g., local static server) or blocked by privacy extensions
+        }
+    }
+
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => {
+            void initFirebaseAnalytics();
+        }, { timeout: 2000 });
+    } else {
+        setTimeout(() => {
+            void initFirebaseAnalytics();
+        }, 0);
     }
 });
