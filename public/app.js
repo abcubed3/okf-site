@@ -1,3 +1,7 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+import { evaluateTrust } from "./okf-parser.js";
+
 // ==========================================
 // OKF-go CLI Homepage Interactive Logic
 // Install Switcher, CLI Preview, Integrations, BFS Graph & Playground
@@ -105,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         go: {
             cmd: 'go install github.com/abcubed3/okf/cmd/okf@latest',
             multiline: false,
-            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.24+).'
+            hint: 'Builds and installs <code>okf</code> directly into your <code>$GOBIN</code> (requires Go 1.27+).'
         },
         agent: {
             cmd: `Install OKF in this workspace:
@@ -301,7 +305,9 @@ jobs:
             code: `services:
   okf-mcp:
     image: ghcr.io/abcubed3/okf:latest
-    command: ["mcp", "--bundle", "/bundle", "--transport", "http", "--port", "8080"]
+    command: mcp --bundle /bundle --transport http --bind 0.0.0.0 --port 8080
+    environment:
+      OKF_MCP_TOKEN: "\${OKF_MCP_TOKEN:-change-me}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -910,6 +916,8 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 section = 'sources';
             } else if (trimmed.startsWith('generated:')) {
                 section = 'generated';
+                const inlineGenAt = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (inlineGenAt) generatedAt = inlineGenAt[1] ?? inlineGenAt[2] ?? inlineGenAt[3];
             } else if (trimmed.startsWith('verified:')) {
                 section = 'verified';
                 currentVerified = null;
@@ -930,18 +938,18 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 }
             }
             if (section === 'generated' && !trimmed.startsWith('generated:')) {
-                const m = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (m) generatedAt = m[1];
+                const m = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (m) generatedAt = m[1] ?? m[2] ?? m[3];
             }
             if (section === 'verified' && !trimmed.startsWith('verified:')) {
                 if (trimmed.startsWith('-') || !currentVerified) {
                     currentVerified = { by: '', at: null };
                     verifiedEntries.push(currentVerified);
                 }
-                const byM = trimmed.match(/by:\s*["']?([^"',}\s]+)["']?/);
-                if (byM) currentVerified.by = byM[1];
-                const atM = trimmed.match(/at:\s*["']?([^"',}\s]+)["']?/);
-                if (atM) currentVerified.at = atM[1];
+                const byM = trimmed.match(/\bby:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (byM) currentVerified.by = byM[1] ?? byM[2] ?? byM[3];
+                const atM = trimmed.match(/\bat:\s*(?:"([^"]*)"|'([^']*)'|([^"',}\s]+))/);
+                if (atM) currentVerified.at = atM[1] ?? atM[2] ?? atM[3];
             }
 
             const isIndented = /^\s/.test(line);
@@ -998,21 +1006,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         const slug = String(fm.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'untitled';
         const conceptId = `${folder}/${slug}`;
 
-        const validEntries = verifiedEntries.filter(e => e.by && e.by.trim() !== '');
-        const genMs = generatedAt ? Date.parse(generatedAt) : NaN;
-        const currentEntries = validEntries.filter(entry => {
-            if (Number.isNaN(genMs)) return true;
-            if (!entry.at) return false;
-            const verMs = Date.parse(entry.at);
-            return !Number.isNaN(verMs) && verMs >= genMs;
-        });
-
-        let trustTier = 'unverified';
-        if (currentEntries.length > 0) {
-            trustTier = currentEntries.some(e => e.by.toLowerCase().startsWith('human:'))
-                ? 'human-reviewed'
-                : 'machine-confirmed';
-        }
+        const trust = evaluateTrust(verifiedEntries, generatedAt);
 
         const links = [];
         const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
@@ -1041,9 +1035,11 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             supersededBy: fm.superseded_by || '',
             staleAfter: fm.stale_after || '',
             isStale: false,
-            trustTier,
-            currentVerifiers: currentEntries.map(e => e.by),
-            hasOutdatedVerification: validEntries.length > 0 && currentEntries.length === 0,
+            trustTier: trust.trustTier,
+            currentVerifiers: trust.currentEntries.map(e => e.by),
+            hasOutdatedVerification: trust.hasOutdatedVerifications,
+            invalidGeneratedAt: trust.invalidGeneratedAt,
+            trustDisplayText: trust.displayText,
             resource: fm.resource || '',
             tags: Array.isArray(fm.tags) ? fm.tags : (fm.tags ? [fm.tags] : []),
             sources: sourcesList,
@@ -1178,13 +1174,19 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         }
 
         if (outVerified) {
-            let verText = res.trustTier || 'unverified';
-            if (res.currentVerifiers && res.currentVerifiers.length > 0) {
-                verText += ` (${res.currentVerifiers.join(', ')})`;
-            } else if (res.hasOutdatedVerification) {
-                verText += ' (outdated: verified.at < generated.at)';
+            if (res.trustDisplayText) {
+                outVerified.textContent = res.trustDisplayText;
+            } else {
+                let verText = res.trustTier || 'unverified';
+                if (res.currentVerifiers && res.currentVerifiers.length > 0) {
+                    verText += ` (${res.currentVerifiers.join(', ')})`;
+                } else if (res.invalidGeneratedAt) {
+                    verText += ' (invalid generated.at timestamp)';
+                } else if (res.hasOutdatedVerification) {
+                    verText += ' (outdated: verified.at < generated.at)';
+                }
+                outVerified.textContent = verText;
             }
-            outVerified.textContent = verText;
         }
 
         if (outResource) outResource.textContent = res.resource || 'None';
