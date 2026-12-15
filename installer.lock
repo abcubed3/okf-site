@@ -1,0 +1,6 @@
+# Pinned abcubed3/okf installer manifest.
+# Update OKF_SHA and OKF_SHA256 together in a reviewed pull request
+# whenever abcubed3/okf updates install.sh.
+OKF_REPO=abcubed3/okf
+OKF_SHA=9a71fa92b50d9c53acc64437119ee8432cfeadaa
+OKF_SHA256=ef001906adfc85531fa6b62a5b3960f09606ef21077f594b0ecf5ccebdbb58f3

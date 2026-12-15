@@ -204,3 +204,72 @@ test('all local assets referenced by index.html and app.js exist in root and pub
     assert.equal(jpgBytes[1], 0xd8);
     assert.equal(jpgBytes[2], 0xff);
 });
+
+test('all GitHub Actions in deployment workflows are pinned to 40-char commit SHAs with version comments', () => {
+    const workflowFiles = [
+        '.github/workflows/firebase-hosting-merge.yml',
+        '.github/workflows/firebase-hosting-pull-request.yml'
+    ];
+    const pinnedUsesRe = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s+#\s+v\d+/;
+
+    for (const relPath of workflowFiles) {
+        const content = readFileSync(resolve(rootDir, relPath), 'utf8');
+        const usesLines = content
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => /^(?:-\s+)?uses:\s+/.test(line));
+
+        assert.ok(usesLines.length > 0, `${relPath} should contain at least one uses: step`);
+        for (const line of usesLines) {
+            const spec = line.replace(/^(?:-\s+)?uses:\s+/, '').trim();
+            assert.match(
+                spec,
+                pinnedUsesRe,
+                `${relPath} has unpinned action reference: ${spec}`
+            );
+        }
+        assert.ok(
+            !content.includes('raw.githubusercontent.com/abcubed3/okf/main/install.sh'),
+            `${relPath} must not curl install.sh from floating main branch`
+        );
+    }
+});
+
+test('installer.lock pins a 40-char commit SHA and 64-char SHA-256 digest', () => {
+    const manifestPath = resolve(rootDir, 'installer.lock');
+    assert.ok(existsSync(manifestPath), 'installer.lock must exist');
+    const content = readFileSync(manifestPath, 'utf8');
+    const entries = Object.fromEntries(
+        content
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line && !line.startsWith('#'))
+            .map((line) => {
+                const idx = line.indexOf('=');
+                assert.ok(idx > 0, `Malformed line in installer.lock: ${line}`);
+                return [line.slice(0, idx), line.slice(idx + 1)];
+            })
+    );
+
+    assert.equal(entries.OKF_REPO, 'abcubed3/okf');
+    assert.match(entries.OKF_SHA, /^[0-9a-f]{40}$/, 'OKF_SHA must be a 40-char lowercase hex commit SHA');
+    assert.match(entries.OKF_SHA256, /^[0-9a-f]{64}$/, 'OKF_SHA256 must be a 64-char lowercase hex SHA-256 digest');
+});
+
+test('.github/dependabot.yml monitors github-actions on a weekly schedule', () => {
+    const dependabotPath = resolve(rootDir, '.github/dependabot.yml');
+    assert.ok(existsSync(dependabotPath), '.github/dependabot.yml must exist');
+    const content = readFileSync(dependabotPath, 'utf8');
+    assert.match(content, /^version:\s*2\b/m);
+    assert.match(content, /package-ecosystem:\s*["']?github-actions["']?/);
+    assert.match(content, /directory:\s*["']?\/["']?/);
+    assert.match(content, /interval:\s*["']?weekly["']?/);
+});
+
+test('index.html retains the https://okfgo.dev/install.sh install command', () => {
+    assert.ok(
+        indexHtml.includes('curl -sSfL https://okfgo.dev/install.sh | sh'),
+        'index.html must keep the hosted https://okfgo.dev/install.sh install command'
+    );
+});
+
