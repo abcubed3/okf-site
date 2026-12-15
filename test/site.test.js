@@ -144,7 +144,9 @@ test('missing frontmatter and missing type return error states', () => {
 });
 
 test('Docker Compose MCP snippet includes --bind 0.0.0.0, --transport http, --port 8080, and OKF_MCP_TOKEN placeholder', () => {
-    const dockerBlockMatch = appJs.match(/docker:\s*\{[\s\S]*?code:\s*`([\s\S]*?)`\s*\}/);
+    const integrationSnippetsMatch = appJs.match(/const\s+integrationSnippets\s*=\s*\{([\s\S]*?)\n\s*\};/);
+    assert.ok(integrationSnippetsMatch, 'integrationSnippets should exist in app.js');
+    const dockerBlockMatch = integrationSnippetsMatch[1].match(/docker:\s*\{[\s\S]*?code:\s*`([\s\S]*?)`\s*\}/);
     assert.ok(dockerBlockMatch, 'docker integration snippet should exist in app.js');
     const snippet = dockerBlockMatch[1];
 
@@ -162,6 +164,7 @@ test('Go install hint states requires Go 1.27+', () => {
 
 test('all local assets referenced by index.html and app.js exist in root and public/', () => {
     const localAssets = new Set();
+    const localRoutes = new Set();
 
     // Local href/src attributes in index.html
     for (const match of indexHtml.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -169,7 +172,15 @@ test('all local assets referenced by index.html and app.js exist in root and pub
         if (ref.startsWith('#') || ref.startsWith('http://') || ref.startsWith('https://') || ref.startsWith('mailto:')) {
             continue;
         }
-        localAssets.add(ref.replace(/^\.?\//, ''));
+        const normalized = ref.replace(/^\.?\//, '');
+        if (!normalized) {
+            continue;
+        }
+        if (normalized.endsWith('/')) {
+            localRoutes.add(normalized);
+            continue;
+        }
+        localAssets.add(normalized);
     }
 
     // Same-origin og:image / meta URLs pointing to https://okfgo.dev/<asset>
@@ -184,6 +195,11 @@ test('all local assets referenced by index.html and app.js exist in root and pub
 
     assert.ok(localAssets.has('okf_concept_visual.jpg'), 'index.html should reference okf_concept_visual.jpg');
     assert.ok(localAssets.has('okf-parser.js'), 'app.js should import okf-parser.js');
+
+    for (const route of localRoutes) {
+        const routeIndexPath = resolve(publicDir, route, 'index.html');
+        assert.ok(existsSync(routeIndexPath), `Missing public/ route index: ${route}index.html`);
+    }
 
     for (const asset of localAssets) {
         const rootPath = resolve(rootDir, asset);
