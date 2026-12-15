@@ -78,3 +78,65 @@ tasks:
     dir: functions
     cmds:
       - PORT={{.FUNCTIONS_PORT}} go run .
+
+  functions:vet:
+    desc: Run go vet on the Go telemetry proxy
+    dir: functions
+    cmds:
+      - go vet ./...
+
+  functions:test:
+    desc: Run Go unit tests for the telemetry proxy
+    dir: functions
+    cmds:
+      - go test ./...
+
+  functions:build:
+    desc: Build the Go telemetry proxy to verify compilation
+    dir: functions
+    cmds:
+      - go build -o /dev/null ./...
+
+  assets:check:
+    desc: Validate frontend JavaScript syntax and verify root assets match public/
+    cmds:
+      - node --check app.js
+      - node --check okf-parser.js
+      - node --check playground-worker.js
+      - node --check scripts/build-docs.mjs
+      - |
+        set -eu
+        for f in index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest; do
+          if [ -e "$f" ]; then
+            if [ ! -e "public/$f" ]; then
+              echo "Missing synced asset: public/$f (run 'task sync')" >&2
+              exit 1
+            fi
+            if ! cmp -s "$f" "public/$f"; then
+              echo "Out-of-sync asset: public/$f differs from $f (run 'task sync')" >&2
+              exit 1
+            fi
+          fi
+        done
+        if [ -d wasm ]; then
+          for wf in wasm/*.wasm wasm/wasm_exec.js; do
+            if [ -e "$wf" ]; then
+              if [ ! -e "public/$wf" ]; then
+                echo "Missing synced WASM asset: public/$wf (run 'task sync')" >&2
+                exit 1
+              fi
+              if ! cmp -s "$wf" "public/$wf"; then
+                echo "Out-of-sync WASM asset: public/$wf differs from $wf (run 'task sync')" >&2
+                exit 1
+              fi
+            fi
+          done
+        fi
+
+  check:
+    desc: Run all Go and frontend validation checks
+    cmds:
+      - task: functions:vet
+      - task: functions:test
+      - task: functions:build
+      - task: assets:check

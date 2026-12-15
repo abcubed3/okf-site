@@ -8,7 +8,12 @@ permissions:
   contents: read
   pull-requests: write
 jobs:
+  validate:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    uses: ./.github/workflows/ci.yml
+
   build_and_preview:
+    needs: validate
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
