@@ -444,16 +444,14 @@ okf agent setup --agent auto --bundle ./knowledge --dry-run</code></pre>
                 <!-- Playground Toolbar -->
                 <div class="playground-toolbar" role="toolbar" aria-label="Playground controls">
                     <div class="toolbar-group toolbar-left">
-                        <div class="toolbar-select-wrap">
-                            <label class="sr-only" for="template-select">Starter concept template</label>
-                            <select class="toolbar-select" id="template-select" aria-label="Starter concept template">
-                                <option value="metric" selected>Template: Metric</option>
-                                <option value="table">Template: Table</option>
-                                <option value="api">Template: API</option>
-                                <option value="playbook">Template: Playbook</option>
-                                <option value="attested_computation">Template: Attested Computation</option>
-                            </select>
+                        <div class="template-tabs" id="template-tabs" role="tablist" aria-label="Starter concept templates">
+                            <button type="button" class="template-tab active" id="template-tab-metric" role="tab" aria-selected="true" data-template="metric">Metric</button>
+                            <button type="button" class="template-tab" id="template-tab-table" role="tab" aria-selected="false" data-template="table">Table</button>
+                            <button type="button" class="template-tab" id="template-tab-api" role="tab" aria-selected="false" data-template="api">API</button>
+                            <button type="button" class="template-tab" id="template-tab-playbook" role="tab" aria-selected="false" data-template="playbook">Playbook</button>
+                            <button type="button" class="template-tab" id="template-tab-attested" role="tab" aria-selected="false" data-template="attested_computation" aria-label="Attested Computation" title="Attested Computation">Attested</button>
                         </div>
+                        <span class="control-divider" aria-hidden="true"></span>
                         <button class="toolbar-btn toolbar-btn-ghost" id="reset-btn" type="button" title="Reset editor to selected template">
                             <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
@@ -482,6 +480,7 @@ okf agent setup --agent auto --bundle ./knowledge --dry-run</code></pre>
                         <button class="toolbar-btn" id="copy-cli-btn" type="button">Copy CLI</button>
                     </div>
                 </div>
+                <div class="playground-feedback" id="playground-action-feedback" role="status" aria-live="polite" hidden></div>
 
                 <div class="playground-grid">
                     <div class="panel panel-left">
@@ -519,6 +518,10 @@ Calculated via [MRR Query](/attestations/mrr_query.md) from [Subscriptions](/tab
 
 [^stripe-docs]: Stripe Subscription Lifecycle Specs
 </textarea>
+                        <div class="editor-status-strip">
+                            <span class="token-char-count" id="token-char-count" aria-live="polite">0 tokens · 0 chars</span>
+                            <span class="editor-encoding-badge" id="editor-encoding-badge">o200k_base</span>
+                        </div>
                     </div>
 
                     <div class="panel panel-right">

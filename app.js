@@ -539,7 +539,19 @@ jobs:
                     nodes[4].state = 'completed';
                     edges[1].state = 'traversed';
                     edges[3].state = 'traversed';
-                    if (bfsStatus) bfsStatus.textContent = 'Assembled 5 linked concepts (3,108 tokens · 12,430 chars) in 38µs.';
+                    if (bfsStatus) {
+                        const starterDocs = typeof PLAYGROUND_TEMPLATES === 'object' && PLAYGROUND_TEMPLATES
+                            ? Object.values(PLAYGROUND_TEMPLATES).filter(Boolean)
+                            : [];
+                        const totalChars = starterDocs.reduce((sum, doc) => sum + doc.length, 0);
+                        const totalBytes = starterDocs.reduce((sum, doc) => sum + utf8ByteLength(doc), 0);
+                        const totalTokens = Math.floor(totalBytes / 4);
+                        if (totalChars > 0) {
+                            bfsStatus.textContent = `Assembled ${starterDocs.length} linked concepts (~${totalTokens.toLocaleString()} tokens · ${totalChars.toLocaleString()} chars) in 38µs.`;
+                        } else {
+                            bfsStatus.textContent = 'Assembled 5 linked concepts in 38µs.';
+                        }
+                    }
                     setStepState(2, 'completed');
 
                     setTimeout(() => {
@@ -567,7 +579,8 @@ jobs:
     const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
-    const templateSelect = document.getElementById('template-select');
+    const templateTabsContainer = document.getElementById('template-tabs');
+    const templateTabs = templateTabsContainer ? Array.from(templateTabsContainer.querySelectorAll('[role="tab"]')) : [];
     const encodingSelect = document.getElementById('encoding-select');
     const resetBtn = document.getElementById('reset-btn');
     const engineStatusPill = document.getElementById('engine-status-pill');
@@ -576,6 +589,9 @@ jobs:
     const downloadOutputBtn = document.getElementById('download-output-btn');
     const shareUrlBtn = document.getElementById('share-url-btn');
     const copyCliBtn = document.getElementById('copy-cli-btn');
+    const actionFeedback = document.getElementById('playground-action-feedback');
+    const tokenCharCountEl = document.getElementById('token-char-count');
+    const editorEncodingBadgeEl = document.getElementById('editor-encoding-badge');
     const formatSwitcher = document.getElementById('format-switcher');
     const formatTabs = formatSwitcher ? Array.from(formatSwitcher.querySelectorAll('[role="tab"]')) : [];
 
@@ -762,6 +778,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
     };
 
     const state = {
+        activeTemplate: 'metric',
         activeView: 'summary',
         encoding: encodingSelect ? encodingSelect.value : 'o200k_base',
         engineMode: 'idle', // 'idle' | 'loading' | 'wasm' | 'fallback'
@@ -773,7 +790,36 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         pendingReqId: 0,
         pendingTimers: new Map(),
         debounceTimer: null,
+        feedbackTimer: null,
     };
+
+    function showActionFeedback(message, type = 'info', duration = 4000) {
+        if (!actionFeedback) return;
+        if (state.feedbackTimer) {
+            clearTimeout(state.feedbackTimer);
+            state.feedbackTimer = null;
+        }
+        actionFeedback.textContent = message;
+        actionFeedback.className = 'playground-feedback';
+        if (type === 'error') actionFeedback.classList.add('is-error');
+        if (type === 'warning') actionFeedback.classList.add('is-warning');
+        actionFeedback.hidden = false;
+        if (duration > 0) {
+            state.feedbackTimer = setTimeout(() => {
+                actionFeedback.hidden = true;
+            }, duration);
+        }
+    }
+
+    function setActiveTemplateTab(templateKey) {
+        if (!PLAYGROUND_TEMPLATES[templateKey]) return;
+        state.activeTemplate = templateKey;
+        templateTabs.forEach(tab => {
+            const isActive = tab.getAttribute('data-template') === templateKey;
+            tab.classList.toggle('active', isActive);
+            tab.setAttribute('aria-selected', String(isActive));
+        });
+    }
 
     function setEngineStatus(mode, text) {
         state.engineMode = mode;
@@ -907,7 +953,8 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         let generatedAt = null;
         let section = '';
 
-        fmRaw.split(/\r?\n/).forEach((line) => {
+        fmRaw.split(/\r?\n/).forEach((line, idx) => {
+            const lineNum = idx + 2;
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('#')) return;
             if (trimmed.startsWith('tags:')) {
@@ -954,7 +1001,14 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
 
             const isIndented = /^\s/.test(line);
             const sep = line.indexOf(':');
-            if (!isIndented && sep > 0 && !trimmed.startsWith('-')) {
+            if (!isIndented && sep === -1 && !trimmed.startsWith('-')) {
+                diagnostics.push({
+                    severity: 'error',
+                    line: lineNum,
+                    message: `malformed YAML frontmatter line (missing ':' key/value separator)`,
+                    hint: `Use 'key: value' syntax on line ${lineNum} or indent continuation lines.`,
+                });
+            } else if (!isIndented && sep > 0 && !trimmed.startsWith('-')) {
                 const key = line.substring(0, sep).trim();
                 let val = line.substring(sep + 1).trim();
                 if (val.startsWith('[') && val.endsWith(']')) {
@@ -1097,6 +1151,15 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         if (tokBarBody) {
             tokBarBody.style.width = `${bodyPct.toFixed(2)}%`;
             tokBarBody.title = `Body: ${prefix}${bodyTok} tok`;
+        }
+        if (tokenCharCountEl && playgroundTextarea) {
+            const rawTok = res.tokens.rawTotal || (fmTok + bodyTok);
+            const chars = playgroundTextarea.value.length;
+            tokenCharCountEl.textContent = `${prefix}${rawTok.toLocaleString()} tokens · ${chars.toLocaleString()} chars`;
+        }
+        if (editorEncodingBadgeEl) {
+            const encName = (res.tokens && res.tokens.encoding) || (res.engine === 'heuristic' ? 'heuristic' : state.encoding);
+            editorEncodingBadgeEl.textContent = encName;
         }
     }
 
@@ -1463,8 +1526,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         };
     }
 
-    function encodeSharePayload(obj) {
-        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    function bytesToBase64Url(bytes) {
         let binary = '';
         for (let i = 0; i < bytes.length; i++) {
             binary += String.fromCharCode(bytes[i]);
@@ -1472,7 +1534,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
-    function decodeSharePayload(encoded) {
+    function base64UrlToBytes(encoded) {
         const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
         const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
         const binary = atob(b64 + pad);
@@ -1480,18 +1542,58 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         for (let i = 0; i < binary.length; i++) {
             bytes[i] = binary.charCodeAt(i);
         }
-        return JSON.parse(new TextDecoder().decode(bytes));
+        return bytes;
     }
 
-    function restoreFromUrlHash() {
+    async function encodeSharePayload(obj) {
+        const rawBytes = new TextEncoder().encode(JSON.stringify(obj));
+        if (typeof CompressionStream !== 'undefined') {
+            try {
+                const cs = new CompressionStream('deflate-raw');
+                const writer = cs.writable.getWriter();
+                writer.write(rawBytes);
+                writer.close();
+                const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+                if (compressed.length < rawBytes.length) {
+                    return { encoded: `z:${bytesToBase64Url(compressed)}`, byteLength: compressed.length };
+                }
+            } catch (_) {
+                // Fall back to uncompressed UTF-8 base64url
+            }
+        }
+        return { encoded: bytesToBase64Url(rawBytes), byteLength: rawBytes.length };
+    }
+
+    async function decodeSharePayload(encoded) {
+        if (encoded.startsWith('z:')) {
+            if (typeof DecompressionStream === 'undefined') {
+                throw new Error('DecompressionStream unavailable');
+            }
+            const compressed = base64UrlToBytes(encoded.slice(2));
+            const ds = new DecompressionStream('deflate-raw');
+            const writer = ds.writable.getWriter();
+            writer.write(compressed);
+            writer.close();
+            const decompressed = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+            return JSON.parse(new TextDecoder().decode(decompressed));
+        }
+        const raw = encoded.startsWith('u:') ? encoded.slice(2) : encoded;
+        return JSON.parse(new TextDecoder().decode(base64UrlToBytes(raw)));
+    }
+
+    async function restoreFromUrlHash() {
         if (!playgroundTextarea) return false;
         const hash = window.location.hash || '';
         if (!hash.startsWith('#playground=')) return false;
         const encoded = hash.slice('#playground='.length);
         if (!encoded || encoded.length > MAX_SHARE_HASH_BYTES * 2) return false;
         try {
-            const payload = decodeSharePayload(encoded);
+            const payload = await decodeSharePayload(encoded);
             if (payload && typeof payload.c === 'string') {
+                if (payload.t) {
+                    const tplKey = payload.t === 'attested' ? 'attested_computation' : payload.t;
+                    setActiveTemplateTab(tplKey);
+                }
                 playgroundTextarea.value = payload.c;
                 if (payload.e && encodingSelect && ['o200k_base', 'cl100k_base', 'heuristic'].includes(payload.e)) {
                     encodingSelect.value = payload.e;
@@ -1518,22 +1620,24 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             });
         });
 
-        // Wire template selector & reset.
-        if (templateSelect) {
-            templateSelect.addEventListener('change', () => {
+        // Wire starter template tabs & reset.
+        enableTablistKeyboardNav(templateTabs);
+        templateTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
                 ensureWasmWorker();
-                const tpl = PLAYGROUND_TEMPLATES[templateSelect.value];
-                if (typeof tpl === 'string') {
-                    playgroundTextarea.value = tpl;
+                const key = tab.getAttribute('data-template');
+                if (key && typeof PLAYGROUND_TEMPLATES[key] === 'string') {
+                    setActiveTemplateTab(key);
+                    playgroundTextarea.value = PLAYGROUND_TEMPLATES[key];
                     scheduleParse(true);
                 }
             });
-        }
+        });
 
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 ensureWasmWorker();
-                const key = templateSelect ? templateSelect.value : 'metric';
+                const key = state.activeTemplate || 'metric';
                 const tpl = PLAYGROUND_TEMPLATES[key] || PLAYGROUND_TEMPLATES.metric;
                 playgroundTextarea.value = tpl;
                 scheduleParse(true);
@@ -1576,22 +1680,29 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         }
 
         if (shareUrlBtn) {
-            shareUrlBtn.addEventListener('click', () => {
-                const encoded = encodeSharePayload({
-                    c: playgroundTextarea.value,
-                    e: state.encoding,
-                    v: state.activeView,
-                });
-                const hashStr = `#playground=${encoded}`;
-                if (utf8ByteLength(hashStr) > MAX_SHARE_HASH_BYTES) {
-                    flashButtonFeedback(shareUrlBtn, 'Too large (>8 KB)', 2400);
-                    return;
+            shareUrlBtn.addEventListener('click', async () => {
+                try {
+                    const { encoded, byteLength } = await encodeSharePayload({
+                        t: state.activeTemplate,
+                        c: playgroundTextarea.value,
+                        e: state.encoding,
+                        v: state.activeView,
+                    });
+                    const hashStr = `#playground=${encoded}`;
+                    if (byteLength > MAX_SHARE_HASH_BYTES || utf8ByteLength(hashStr) > MAX_SHARE_HASH_BYTES) {
+                        flashButtonFeedback(shareUrlBtn, 'Too large (>8 KB)', 2400);
+                        showActionFeedback('Cannot generate share URL: compressed playground payload exceeds the 8 KB limit.', 'error', 5000);
+                        return;
+                    }
+                    const shareUrl = `${window.location.origin}${window.location.pathname}${hashStr}`;
+                    window.history.replaceState(null, '', hashStr);
+                    navigator.clipboard.writeText(shareUrl)
+                        .then(() => flashButtonFeedback(shareUrlBtn, 'Link Copied!'))
+                        .catch(() => flashButtonFeedback(shareUrlBtn, 'Hash Updated!'));
+                } catch (err) {
+                    console.error('Failed to create share URL:', err);
+                    showActionFeedback('Failed to encode shareable URL.', 'error', 4000);
                 }
-                const shareUrl = `${window.location.origin}${window.location.pathname}${hashStr}`;
-                window.history.replaceState(null, '', hashStr);
-                navigator.clipboard.writeText(shareUrl)
-                    .then(() => flashButtonFeedback(shareUrlBtn, 'Link Copied!'))
-                    .catch(() => flashButtonFeedback(shareUrlBtn, 'Hash Updated!'));
             });
         }
 
@@ -1613,24 +1724,24 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             scheduleParse(false);
         });
 
-        // Restore shared permalink if present.
-        const restoredFromHash = restoreFromUrlHash();
+        // Restore shared permalink if present, then run initial parse.
+        restoreFromUrlHash().then((restoredFromHash) => {
+            // Initial instant heuristic render so first paint has zero WASM blocking.
+            runParseNow();
 
-        // Initial instant heuristic render so first paint has zero WASM blocking.
-        runParseNow();
-
-        // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
-        if (restoredFromHash || window.location.hash === '#playground') {
-            ensureWasmWorker();
-        } else if (playgroundSection && 'IntersectionObserver' in window) {
-            const observer = new IntersectionObserver((entries) => {
-                if (entries.some(entry => entry.isIntersecting)) {
-                    observer.disconnect();
-                    ensureWasmWorker();
-                }
-            }, { rootMargin: '250px 0px' });
-            observer.observe(playgroundSection);
-        }
+            // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
+            if (restoredFromHash || window.location.hash === '#playground') {
+                ensureWasmWorker();
+            } else if (playgroundSection && 'IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        observer.disconnect();
+                        ensureWasmWorker();
+                    }
+                }, { rootMargin: '250px 0px' });
+                observer.observe(playgroundSection);
+            }
+        });
     }
 
     // 7. COMMAND-PALETTE SEARCH MODAL (Cmd+K / Ctrl+K)
