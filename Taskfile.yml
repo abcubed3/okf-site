@@ -41,7 +41,7 @@ tasks:
           sh -n ../okf/install.sh
           cp ../okf/install.sh public/install.sh
         else
-          sh ./scripts/fetch-install.sh
+          bash ./scripts/fetch-install.sh
         fi
       - node scripts/build-docs.mjs
 

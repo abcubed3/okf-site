@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       okf_sha:
-        description: 'Optional abcubed3/okf commit SHA to pin install.sh (defaults to latest main commit)'
+        description: 'Optional abcubed3/okf commit SHA to pin install.sh (defaults to installer.lock)'
         required: false
         type: string
       okf_sha256:
@@ -26,8 +26,8 @@ jobs:
     if: github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - name: Sync public assets
@@ -39,12 +39,12 @@ jobs:
         run: node --test
 
       - id: auth
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_OKFGO_2600D }}'
 
       - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Deploy Cloud Run Telemetry Proxy
         working-directory: functions
@@ -59,8 +59,8 @@ jobs:
   deploy_hosting:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
 
@@ -82,9 +82,9 @@ jobs:
           OKF_SHA256: ${{ github.event.client_payload.sha256 || inputs.okf_sha256 }}
           REQUIRE_PINNED: ${{ github.event_name == 'repository_dispatch' && '1' || '0' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: sh ./scripts/fetch-install.sh
+        run: bash ./scripts/fetch-install.sh
 
-      - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OKFGO_2600D }}

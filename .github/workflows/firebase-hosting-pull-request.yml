@@ -12,8 +12,8 @@ jobs:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - name: Sync public assets
@@ -29,13 +29,13 @@ jobs:
         run: node --test
 
       - name: Test installer fetch script
-        run: sh ./scripts/test-fetch-install.sh
+        run: bash ./scripts/test-fetch-install.sh
 
       - name: Fetch and verify commit-pinned install.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: sh ./scripts/fetch-install.sh
-      - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
+        run: bash ./scripts/fetch-install.sh
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_OKFGO_2600D }}

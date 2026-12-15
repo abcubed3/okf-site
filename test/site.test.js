@@ -144,7 +144,9 @@ test('missing frontmatter and missing type return error states', () => {
 });
 
 test('Docker Compose MCP snippet includes --bind 0.0.0.0, --transport http, --port 8080, and OKF_MCP_TOKEN placeholder', () => {
-    const dockerBlockMatch = appJs.match(/docker:\s*\{[\s\S]*?code:\s*`([\s\S]*?)`\s*\}/);
+    const integrationSnippetsMatch = appJs.match(/const\s+integrationSnippets\s*=\s*\{([\s\S]*?)\n\s*\};/);
+    assert.ok(integrationSnippetsMatch, 'integrationSnippets should exist in app.js');
+    const dockerBlockMatch = integrationSnippetsMatch[1].match(/docker:\s*\{[\s\S]*?code:\s*`([\s\S]*?)`\s*\}/);
     assert.ok(dockerBlockMatch, 'docker integration snippet should exist in app.js');
     const snippet = dockerBlockMatch[1];
 
@@ -162,6 +164,7 @@ test('Go install hint states requires Go 1.27+', () => {
 
 test('all local assets referenced by index.html and app.js exist in root and public/', () => {
     const localAssets = new Set();
+    const localRoutes = new Set();
 
     // Local href/src attributes in index.html
     for (const match of indexHtml.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -169,7 +172,15 @@ test('all local assets referenced by index.html and app.js exist in root and pub
         if (ref.startsWith('#') || ref.startsWith('http://') || ref.startsWith('https://') || ref.startsWith('mailto:')) {
             continue;
         }
-        localAssets.add(ref.replace(/^\.?\//, ''));
+        const normalized = ref.replace(/^\.?\//, '');
+        if (!normalized) {
+            continue;
+        }
+        if (normalized.endsWith('/')) {
+            localRoutes.add(normalized);
+            continue;
+        }
+        localAssets.add(normalized);
     }
 
     // Same-origin og:image / meta URLs pointing to https://okfgo.dev/<asset>
@@ -184,6 +195,11 @@ test('all local assets referenced by index.html and app.js exist in root and pub
 
     assert.ok(localAssets.has('okf_concept_visual.jpg'), 'index.html should reference okf_concept_visual.jpg');
     assert.ok(localAssets.has('okf-parser.js'), 'app.js should import okf-parser.js');
+
+    for (const route of localRoutes) {
+        const routeIndexPath = resolve(publicDir, route, 'index.html');
+        assert.ok(existsSync(routeIndexPath), `Missing public/ route index: ${route}index.html`);
+    }
 
     for (const asset of localAssets) {
         const rootPath = resolve(rootDir, asset);
@@ -204,3 +220,72 @@ test('all local assets referenced by index.html and app.js exist in root and pub
     assert.equal(jpgBytes[1], 0xd8);
     assert.equal(jpgBytes[2], 0xff);
 });
+
+test('all GitHub Actions in deployment workflows are pinned to 40-char commit SHAs with version comments', () => {
+    const workflowFiles = [
+        '.github/workflows/firebase-hosting-merge.yml',
+        '.github/workflows/firebase-hosting-pull-request.yml'
+    ];
+    const pinnedUsesRe = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s+#\s+v\d+/;
+
+    for (const relPath of workflowFiles) {
+        const content = readFileSync(resolve(rootDir, relPath), 'utf8');
+        const usesLines = content
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => /^(?:-\s+)?uses:\s+/.test(line));
+
+        assert.ok(usesLines.length > 0, `${relPath} should contain at least one uses: step`);
+        for (const line of usesLines) {
+            const spec = line.replace(/^(?:-\s+)?uses:\s+/, '').trim();
+            assert.match(
+                spec,
+                pinnedUsesRe,
+                `${relPath} has unpinned action reference: ${spec}`
+            );
+        }
+        assert.ok(
+            !content.includes('raw.githubusercontent.com/abcubed3/okf/main/install.sh'),
+            `${relPath} must not curl install.sh from floating main branch`
+        );
+    }
+});
+
+test('installer.lock pins a 40-char commit SHA and 64-char SHA-256 digest', () => {
+    const manifestPath = resolve(rootDir, 'installer.lock');
+    assert.ok(existsSync(manifestPath), 'installer.lock must exist');
+    const content = readFileSync(manifestPath, 'utf8');
+    const entries = Object.fromEntries(
+        content
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line && !line.startsWith('#'))
+            .map((line) => {
+                const idx = line.indexOf('=');
+                assert.ok(idx > 0, `Malformed line in installer.lock: ${line}`);
+                return [line.slice(0, idx), line.slice(idx + 1)];
+            })
+    );
+
+    assert.equal(entries.OKF_REPO, 'abcubed3/okf');
+    assert.match(entries.OKF_SHA, /^[0-9a-f]{40}$/, 'OKF_SHA must be a 40-char lowercase hex commit SHA');
+    assert.match(entries.OKF_SHA256, /^[0-9a-f]{64}$/, 'OKF_SHA256 must be a 64-char lowercase hex SHA-256 digest');
+});
+
+test('.github/dependabot.yml monitors github-actions on a weekly schedule', () => {
+    const dependabotPath = resolve(rootDir, '.github/dependabot.yml');
+    assert.ok(existsSync(dependabotPath), '.github/dependabot.yml must exist');
+    const content = readFileSync(dependabotPath, 'utf8');
+    assert.match(content, /^version:\s*2\b/m);
+    assert.match(content, /package-ecosystem:\s*["']?github-actions["']?/);
+    assert.match(content, /directory:\s*["']?\/["']?/);
+    assert.match(content, /interval:\s*["']?weekly["']?/);
+});
+
+test('index.html retains the https://okfgo.dev/install.sh install command', () => {
+    assert.ok(
+        indexHtml.includes('curl -sSfL https://okfgo.dev/install.sh | sh'),
+        'index.html must keep the hosted https://okfgo.dev/install.sh install command'
+    );
+});
+
