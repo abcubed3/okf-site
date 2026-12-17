@@ -62,3 +62,12 @@ jobs:
 
       - name: Check frontend assets
         run: task assets:check
+
+      - name: Build docs
+        run: task docs:build
+
+      - name: Run Node regression tests
+        run: task site:test
+
+      - name: Test installer fetch script
+        run: task installer:test
