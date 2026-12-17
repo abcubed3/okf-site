@@ -227,6 +227,7 @@ test('all GitHub Actions in deployment workflows are pinned to 40-char commit SH
         '.github/workflows/firebase-hosting-pull-request.yml'
     ];
     const pinnedUsesRe = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s+#\s+v\d+/;
+    const localWorkflowRe = /^\.\/\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/;
 
     for (const relPath of workflowFiles) {
         const content = readFileSync(resolve(rootDir, relPath), 'utf8');
@@ -238,6 +239,13 @@ test('all GitHub Actions in deployment workflows are pinned to 40-char commit SH
         assert.ok(usesLines.length > 0, `${relPath} should contain at least one uses: step`);
         for (const line of usesLines) {
             const spec = line.replace(/^(?:-\s+)?uses:\s+/, '').trim();
+            if (localWorkflowRe.test(spec)) {
+                assert.ok(
+                    existsSync(resolve(rootDir, spec)),
+                    `${relPath} references missing local workflow: ${spec}`
+                );
+                continue;
+            }
             assert.match(
                 spec,
                 pinnedUsesRe,
