@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 import {
     evaluateTrust,
@@ -384,6 +385,233 @@ test('index.html retains the https://okfgo.dev/install.sh install command', () =
     );
 });
 
+test('all 30 HTML pages in public/ use native <dialog> overlays, ARIA combobox, live result count, and label-in-name close button', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+
+    function collectHtmlFiles(dir) {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const fullPath = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                out.push(...collectHtmlFiles(fullPath));
+            } else if (entry.isFile() && entry.name.endsWith('.html')) {
+                out.push(fullPath);
+            }
+        }
+        return out;
+    }
+
+    const htmlFiles = collectHtmlFiles(publicDir);
+    assert.equal(htmlFiles.length, 30, `Expected 30 HTML pages in public/, found ${htmlFiles.length}`);
+
+    for (const filePath of htmlFiles) {
+        const html = readFileSync(filePath, 'utf8');
+        assert.match(
+            html,
+            /<dialog[^>]*id="search-modal"[^>]*aria-label="Search OKFgo documentation"[^>]*>/,
+            `${filePath} must use native <dialog id="search-modal">`
+        );
+        assert.doesNotMatch(
+            html,
+            /<div[^>]*id="search-modal"/,
+            `${filePath} must not use div#search-modal`
+        );
+        assert.match(
+            html,
+            /<dialog[^>]*id="mobile-drawer"[^>]*aria-label="Mobile Navigation"[^>]*>/,
+            `${filePath} must use native <dialog id="mobile-drawer">`
+        );
+        assert.doesNotMatch(
+            html,
+            /id="mobile-drawer-backdrop"|<aside[^>]*id="mobile-drawer"/,
+            `${filePath} must not use legacy mobile-drawer-backdrop or aside#mobile-drawer`
+        );
+        assert.match(
+            html,
+            /<input[^>]*id="search-modal-input"[^>]*role="combobox"[^>]*aria-autocomplete="list"[^>]*aria-controls="search-results"[^>]*aria-expanded="true"[^>]*>/,
+            `${filePath} must configure #search-modal-input as an ARIA combobox`
+        );
+        assert.match(
+            html,
+            /<button[^>]*id="search-esc-btn"[^>]*><span>Close<\/span><kbd aria-hidden="true">Esc<\/kbd><\/button>/,
+            `${filePath} must include visible Close text with hidden Esc keycap on #search-esc-btn`
+        );
+        assert.match(
+            html,
+            /<span[^>]*id="search-result-count"[^>]*aria-live="polite"[^>]*aria-atomic="true"[^>]*>/,
+            `${filePath} must configure #search-result-count as a polite atomic live region`
+        );
+    }
+});
+
+test('app.js and style.css implement native dialog lifecycle, valid listbox option ownership, and visible search input focus', () => {
+    const styleCss = readFileSync(resolve(rootDir, 'style.css'), 'utf8');
+
+    assert.match(appJs, /searchModal\.showModal\(/, 'app.js must open search modal via showModal()');
+    assert.match(appJs, /searchModal\.close\(/, 'app.js must close search modal via close()');
+    assert.match(appJs, /mobileDrawer\.showModal\(/, 'app.js must open mobile drawer via showModal()');
+    assert.match(appJs, /mobileDrawer\.close\(/, 'app.js must close mobile drawer via close()');
+    assert.match(appJs, /setAttribute\('aria-activedescendant'/, 'app.js must update aria-activedescendant');
+    assert.match(appJs, /groupEl\.setAttribute\('role',\s*'group'\)/, 'app.js must render search groups with role="group"');
+    assert.match(appJs, /link\.setAttribute\('role',\s*'option'\)/, 'app.js must render direct option links');
+    assert.match(appJs, /link\.setAttribute\('tabindex',\s*'-1'\)/, 'app.js must set tabindex="-1" on search options');
+    assert.doesNotMatch(appJs, /search-group-list/, 'app.js must not wrap listbox options in ul.search-group-list');
+
+    const searchInputRule = styleCss.match(/\.search-input\s*\{[^}]*\}/);
+    assert.ok(searchInputRule, 'style.css must define .search-input');
+    assert.doesNotMatch(searchInputRule[0], /outline:\s*none/, '.search-input must not set outline: none');
+    assert.match(styleCss, /\.search-input-row:has\(\.search-input:focus-visible\)/, 'style.css must style focused .search-input-row');
+    assert.match(styleCss, /\.search-input:focus-visible/, 'style.css must define .search-input:focus-visible fallback');
+    assert.match(styleCss, /dialog\.search-modal-dialog::backdrop/, 'style.css must style search modal ::backdrop');
+    assert.match(styleCss, /dialog\.mobile-drawer-dialog::backdrop/, 'style.css must style mobile drawer ::backdrop');
+});
+
+test('app.js loads WASM only on explicit interaction or shared #playground= permalink, not scroll or #playground hash', () => {
+    const restoreBlockMatch = appJs.match(/restoreFromUrlHash\(\)\.then\(\(restoredFromHash\)\s*=>\s*\{([\s\S]*?)\n\s*\}\);/);
+    assert.ok(restoreBlockMatch, 'restoreFromUrlHash().then block should exist in app.js');
+    const restoreBlock = restoreBlockMatch[1];
+
+    assert.ok(!restoreBlock.includes('IntersectionObserver'), 'restoreFromUrlHash block must not use IntersectionObserver to load WASM on scroll');
+    assert.ok(!restoreBlock.includes("window.location.hash === '#playground'"), 'restoreFromUrlHash block must not load WASM solely for #playground fragment');
+    assert.match(restoreBlock, /if\s*\(\s*restoredFromHash\s*\)\s*\{\s*ensureWasmWorker\(\);/, 'shared #playground= permalink restores must trigger ensureWasmWorker()');
+    assert.ok(appJs.includes("playgroundTextarea.addEventListener('focus', ensureWasmWorker)"), 'playground textarea focus must trigger ensureWasmWorker');
+    assert.match(appJs, /playgroundTextarea\.addEventListener\('input',\s*\(\)\s*=>\s*\{\s*ensureWasmWorker\(\);/, 'playground textarea input must trigger ensureWasmWorker');
+});
+
+test('app.js splits WASM init and parse timeouts and allows retrying after transient timeout', () => {
+    const initTimeoutMatch = appJs.match(/const\s+WASM_INIT_TIMEOUT_MS\s*=\s*(\d+);/);
+    const parseTimeoutMatch = appJs.match(/const\s+WASM_PARSE_TIMEOUT_MS\s*=\s*(\d+);/);
+    assert.ok(initTimeoutMatch, 'WASM_INIT_TIMEOUT_MS must be defined in app.js');
+    assert.ok(parseTimeoutMatch, 'WASM_PARSE_TIMEOUT_MS must be defined in app.js');
+    assert.ok(Number(initTimeoutMatch[1]) >= 20000, 'WASM_INIT_TIMEOUT_MS must be >= 20000ms for slow links');
+    assert.equal(Number(parseTimeoutMatch[1]), 5000, 'WASM_PARSE_TIMEOUT_MS must remain 5000ms');
+    assert.ok(!appJs.includes('const WASM_TIMEOUT_MS'), 'legacy combined WASM_TIMEOUT_MS should be replaced');
+    assert.match(appJs, /if\s*\(\(state\.engineMode\s*===\s*'fallback'\s*&&\s*!state\.wasmCanRetry\)/, 'ensureWasmWorker should allow retrying when wasmCanRetry is true');
+    assert.match(appJs, /WASM_INIT_TIMEOUT_MS[\s\S]*?retryable:\s*true/, 'init timeout fallback must be retryable');
+});
+
+async function runWorkerInitWithContentType(contentType) {
+    const workerSrc = readFileSync(resolve(rootDir, 'playground-worker.js'), 'utf8');
+    let messageHandler = null;
+    const postedMessages = [];
+    let fetchCalls = 0;
+    let instantiateStreamingCalls = 0;
+    let instantiateCalls = 0;
+    let arrayBufferCalls = 0;
+
+    const sandbox = {
+        console,
+        setTimeout,
+        clearTimeout,
+        Date,
+        Promise,
+        JSON,
+        Error,
+        ArrayBuffer,
+        Uint8Array,
+        importScripts: () => {
+            sandbox.Go = class MockGo {
+                constructor() {
+                    this.importObject = { env: {} };
+                }
+                run() {
+                    sandbox.okfParseAndAssemble = () => JSON.stringify({ ok: true });
+                    sandbox.okfWasmInfo = () => JSON.stringify({ version: '0.3.0-test' });
+                    return new Promise(() => {});
+                }
+            };
+        },
+        fetch: async () => {
+            fetchCalls += 1;
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                headers: {
+                    get(name) {
+                        return name.toLowerCase() === 'content-type' ? contentType : null;
+                    },
+                },
+                async arrayBuffer() {
+                    arrayBufferCalls += 1;
+                    return new Uint8Array([0x00, 0x61, 0x73, 0x6d]).buffer;
+                },
+            };
+        },
+        WebAssembly: {
+            async instantiateStreaming(resp, importObject) {
+                instantiateStreamingCalls += 1;
+                assert.ok(resp);
+                assert.ok(importObject);
+                return { instance: { mock: 'streaming' } };
+            },
+            async instantiate(bytes, importObject) {
+                instantiateCalls += 1;
+                assert.ok(bytes instanceof ArrayBuffer);
+                assert.ok(importObject);
+                return { instance: { mock: 'buffered' } };
+            },
+        },
+        self: {
+            addEventListener(event, handler) {
+                if (event === 'message') {
+                    messageHandler = handler;
+                }
+            },
+            postMessage(msg) {
+                postedMessages.push(msg);
+            },
+        },
+    };
+    sandbox.globalThis = sandbox;
+
+    vm.runInNewContext(workerSrc, sandbox, { filename: 'playground-worker.js' });
+    assert.equal(typeof messageHandler, 'function', 'worker must register a message listener');
+
+    await messageHandler({
+        data: {
+            type: 'init',
+            wasmUrl: './wasm/okf-playground.wasm',
+            execUrl: './wasm/wasm_exec.js',
+        },
+    });
+
+    return {
+        postedMessages,
+        fetchCalls,
+        instantiateStreamingCalls,
+        instantiateCalls,
+        arrayBufferCalls,
+    };
+}
+
+test('playground-worker.js issues a single fetch and uses arrayBuffer + instantiate when content-type is application/octet-stream', async () => {
+    const res = await runWorkerInitWithContentType('application/octet-stream');
+    assert.equal(res.fetchCalls, 1, 'must issue at most 1 fetch request');
+    assert.equal(res.instantiateStreamingCalls, 0, 'must not call instantiateStreaming without application/wasm MIME type');
+    assert.equal(res.arrayBufferCalls, 1, 'must read response via arrayBuffer()');
+    assert.equal(res.instantiateCalls, 1, 'must call WebAssembly.instantiate()');
+    assert.ok(res.postedMessages.some((m) => m.type === 'ready'), 'worker must post ready message');
+});
+
+test('playground-worker.js issues a single fetch and uses instantiateStreaming when content-type includes application/wasm', async () => {
+    const res = await runWorkerInitWithContentType('application/wasm; charset=utf-8');
+    assert.equal(res.fetchCalls, 1, 'must issue exactly 1 fetch request');
+    assert.equal(res.instantiateStreamingCalls, 1, 'must call instantiateStreaming for application/wasm');
+    assert.equal(res.arrayBufferCalls, 0, 'must not call arrayBuffer() when streaming');
+    assert.equal(res.instantiateCalls, 0, 'must not call WebAssembly.instantiate() when streaming');
+    assert.ok(res.postedMessages.some((m) => m.type === 'ready'), 'worker must post ready message');
+});
+
+test('public/app.js and public/playground-worker.js stay byte-for-byte synced with root files', () => {
+    for (const file of ['app.js', 'playground-worker.js']) {
+        assert.deepEqual(
+            readFileSync(resolve(publicDir, file)),
+            readFileSync(resolve(rootDir, file)),
+            `public/${file} must match root ${file}`
+        );
+    }
 test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
     const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
     assert.deepEqual(
@@ -406,5 +634,4 @@ test('app.js has no static external URL imports and loads Firebase dynamically i
         'initFirebaseAnalytics() must dynamically import firebase-analytics.js'
     );
 });
-
 
