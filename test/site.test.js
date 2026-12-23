@@ -384,3 +384,27 @@ test('index.html retains the https://okfgo.dev/install.sh install command', () =
     );
 });
 
+test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
+    const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
+    assert.deepEqual(
+        staticExternalImports,
+        [],
+        `app.js must not contain static http(s) imports: ${staticExternalImports.join(', ')}`
+    );
+
+    const initFnMatch = appJs.match(/async\s+function\s+initFirebaseAnalytics\s*\(\)\s*\{[\s\S]*?\n\s*\}/);
+    assert.ok(initFnMatch, 'initFirebaseAnalytics() should exist in app.js');
+    const initFnBody = initFnMatch[0];
+    assert.match(
+        initFnBody,
+        /import\(\s*["']https:\/\/www\.gstatic\.com\/firebasejs\/[^"']+\/firebase-app\.js["']\s*\)/,
+        'initFirebaseAnalytics() must dynamically import firebase-app.js'
+    );
+    assert.match(
+        initFnBody,
+        /import\(\s*["']https:\/\/www\.gstatic\.com\/firebasejs\/[^"']+\/firebase-analytics\.js["']\s*\)/,
+        'initFirebaseAnalytics() must dynamically import firebase-analytics.js'
+    );
+});
+
+
