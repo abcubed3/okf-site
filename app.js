@@ -1769,6 +1769,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
     const searchModal = document.getElementById('search-modal');
     const searchInput = document.getElementById('search-modal-input');
     const searchResultsEl = document.getElementById('search-results');
+    const searchEmptyEl = document.getElementById('search-empty');
     const searchClearBtn = document.getElementById('search-clear-btn');
     const searchEscBtn = document.getElementById('search-esc-btn');
     const searchResultCount = document.getElementById('search-result-count');
@@ -1789,6 +1790,20 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         let flatResults = [];
         let activeResultIdx = 0;
         let lastFocusedEl = null;
+        let restoreSearchFocus = true;
+
+        function isDialogOpen(dialogEl) {
+            return Boolean(dialogEl && (dialogEl.open || dialogEl.hasAttribute('open')));
+        }
+
+        function syncBodyScrollLock() {
+            const drawerEl = document.getElementById('mobile-drawer');
+            if (isDialogOpen(searchModal) || isDialogOpen(drawerEl)) {
+                document.body.style.overflow = 'hidden';
+            } else {
+                document.body.style.overflow = '';
+            }
+        }
 
         async function ensureSearchIndex() {
             if (searchIndex) return searchIndex;
@@ -1881,14 +1896,21 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
 
         function updateActiveRow() {
             const links = searchResultsEl.querySelectorAll('.search-result-item');
+            let activeOptionId = '';
             links.forEach((el, idx) => {
                 const isActive = idx === activeResultIdx;
                 el.classList.toggle('active', isActive);
                 el.setAttribute('aria-selected', isActive ? 'true' : 'false');
                 if (isActive) {
+                    activeOptionId = el.id;
                     el.scrollIntoView({ block: 'nearest' });
                 }
             });
+            if (activeOptionId) {
+                searchInput.setAttribute('aria-activedescendant', activeOptionId);
+            } else {
+                searchInput.removeAttribute('aria-activedescendant');
+            }
         }
 
         function renderSearchResults(query) {
@@ -1896,7 +1918,14 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             if (searchClearBtn) searchClearBtn.hidden = q.length === 0;
 
             if (!searchIndex) {
-                searchResultsEl.innerHTML = '<div class="search-empty">Loading search index...</div>';
+                searchResultsEl.innerHTML = '';
+                searchResultsEl.hidden = true;
+                searchInput.setAttribute('aria-expanded', 'false');
+                searchInput.removeAttribute('aria-activedescendant');
+                if (searchEmptyEl) {
+                    searchEmptyEl.textContent = 'Loading search index...';
+                    searchEmptyEl.hidden = false;
+                }
                 if (searchResultCount) searchResultCount.textContent = '';
                 return;
             }
@@ -1921,28 +1950,33 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             flatResults = [];
             searchResultsEl.innerHTML = '';
 
+            let groupIdx = 0;
             for (const [groupName, items] of grouped.entries()) {
                 if (!items.length) continue;
+                const groupId = `search-group-${groupIdx++}`;
                 const groupEl = document.createElement('div');
                 groupEl.className = 'search-group';
+                groupEl.setAttribute('role', 'group');
+                groupEl.setAttribute('aria-labelledby', groupId);
 
                 const heading = document.createElement('div');
                 heading.className = 'search-group-title';
+                heading.id = groupId;
+                heading.setAttribute('role', 'presentation');
                 heading.textContent = groupName;
                 groupEl.appendChild(heading);
-
-                const ul = document.createElement('ul');
-                ul.className = 'search-group-list';
 
                 items.forEach(item => {
                     const globalIdx = flatResults.length;
                     flatResults.push(item);
 
-                    const li = document.createElement('li');
                     const link = document.createElement('a');
                     link.href = item.url;
                     link.className = 'search-result-item';
+                    link.id = `search-option-${globalIdx}`;
                     link.setAttribute('role', 'option');
+                    link.setAttribute('tabindex', '-1');
+                    link.setAttribute('aria-selected', 'false');
                     link.setAttribute('data-result-index', String(globalIdx));
 
                     const left = document.createElement('div');
@@ -1984,18 +2018,29 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                         closeSearchModal(false);
                     });
 
-                    li.appendChild(link);
-                    ul.appendChild(li);
+                    groupEl.appendChild(link);
                 });
 
-                groupEl.appendChild(ul);
                 searchResultsEl.appendChild(groupEl);
             }
 
             if (flatResults.length === 0) {
-                searchResultsEl.innerHTML = `<div class="search-empty">No matching commands, flags, or guides for "${q.replace(/</g, '&lt;')}".</div>`;
+                searchResultsEl.innerHTML = '';
+                searchResultsEl.hidden = true;
+                searchInput.setAttribute('aria-expanded', 'false');
+                searchInput.removeAttribute('aria-activedescendant');
+                if (searchEmptyEl) {
+                    searchEmptyEl.textContent = `No matching commands, flags, or guides for "${q}".`;
+                    searchEmptyEl.hidden = false;
+                }
                 if (searchResultCount) searchResultCount.textContent = '0 results';
             } else {
+                if (searchEmptyEl) {
+                    searchEmptyEl.textContent = '';
+                    searchEmptyEl.hidden = true;
+                }
+                searchResultsEl.hidden = false;
+                searchInput.setAttribute('aria-expanded', 'true');
                 activeResultIdx = 0;
                 updateActiveRow();
                 if (searchResultCount) {
@@ -2004,26 +2049,52 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             }
         }
 
+        function handleSearchCloseCleanup() {
+            syncBodyScrollLock();
+            if (restoreSearchFocus && lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+                lastFocusedEl.focus();
+            }
+            restoreSearchFocus = true;
+        }
+
         async function openSearchModal() {
+            if (isDialogOpen(searchModal)) {
+                searchInput.focus();
+                return;
+            }
             lastFocusedEl = document.activeElement;
             closeMobileDrawer(false);
-            searchModal.hidden = false;
-            document.body.style.overflow = 'hidden';
+            restoreSearchFocus = true;
+            if (typeof searchModal.showModal === 'function') {
+                searchModal.showModal();
+            } else {
+                searchModal.setAttribute('open', '');
+            }
+            syncBodyScrollLock();
             searchInput.focus();
             searchInput.select();
             renderSearchResults(searchInput.value);
             await ensureSearchIndex();
-            renderSearchResults(searchInput.value);
+            if (isDialogOpen(searchModal)) {
+                renderSearchResults(searchInput.value);
+            }
         }
 
         function closeSearchModal(restoreFocus = true) {
-            if (searchModal.hidden) return;
-            searchModal.hidden = true;
-            document.body.style.overflow = '';
-            if (restoreFocus && lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-                lastFocusedEl.focus();
+            if (!isDialogOpen(searchModal)) return;
+            restoreSearchFocus = restoreFocus;
+            if (typeof searchModal.close === 'function') {
+                searchModal.close();
+            } else {
+                searchModal.removeAttribute('open');
+                handleSearchCloseCleanup();
             }
         }
+
+        searchModal.addEventListener('cancel', () => {
+            restoreSearchFocus = true;
+        });
+        searchModal.addEventListener('close', handleSearchCloseCleanup);
 
         openSearchBtns.forEach(btn => btn.addEventListener('click', openSearchModal));
         if (searchEscBtn) searchEscBtn.addEventListener('click', () => closeSearchModal(true));
@@ -2063,7 +2134,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                     closeSearchModal(false);
                     window.location.href = targetUrl;
                 }
-            } else if (e.key === 'Escape') {
+            } else if (e.key === 'Escape' && typeof searchModal.showModal !== 'function') {
                 e.preventDefault();
                 closeSearchModal(true);
             }
@@ -2072,44 +2143,69 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         document.addEventListener('keydown', (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
-                if (searchModal.hidden) {
+                if (!isDialogOpen(searchModal)) {
                     openSearchModal();
                 } else {
                     closeSearchModal(true);
                 }
-            } else if (e.key === 'Escape' && !searchModal.hidden) {
-                e.preventDefault();
-                closeSearchModal(true);
             }
         });
     }
 
     // 8. MOBILE NAVIGATION DRAWER
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const mobileDrawerBackdrop = document.getElementById('mobile-drawer-backdrop');
+    const mobileDrawer = document.getElementById('mobile-drawer');
     const mobileDrawerClose = document.getElementById('mobile-drawer-close');
+    let restoreDrawerFocus = true;
 
-    function closeMobileDrawer(restoreFocus = true) {
-        if (!mobileDrawerBackdrop || mobileDrawerBackdrop.hidden) return;
-        mobileDrawerBackdrop.hidden = true;
-        document.body.style.overflow = '';
+    function isMobileDrawerOpen() {
+        return Boolean(mobileDrawer && (mobileDrawer.open || mobileDrawer.hasAttribute('open')));
+    }
+
+    function handleMobileDrawerCloseCleanup() {
+        const searchOpen = Boolean(searchModal && (searchModal.open || searchModal.hasAttribute('open')));
+        if (!searchOpen) {
+            document.body.style.overflow = '';
+        }
         if (mobileMenuBtn) {
             mobileMenuBtn.setAttribute('aria-expanded', 'false');
-            if (restoreFocus) mobileMenuBtn.focus();
+            if (restoreDrawerFocus) mobileMenuBtn.focus();
+        }
+        restoreDrawerFocus = true;
+    }
+
+    function closeMobileDrawer(restoreFocus = true) {
+        if (!isMobileDrawerOpen()) return;
+        restoreDrawerFocus = restoreFocus;
+        if (typeof mobileDrawer.close === 'function') {
+            mobileDrawer.close();
+        } else {
+            mobileDrawer.removeAttribute('open');
+            handleMobileDrawerCloseCleanup();
         }
     }
 
     function openMobileDrawer() {
-        if (!mobileDrawerBackdrop) return;
-        mobileDrawerBackdrop.hidden = false;
+        if (!mobileDrawer || isMobileDrawerOpen()) return;
+        restoreDrawerFocus = true;
+        if (typeof mobileDrawer.showModal === 'function') {
+            mobileDrawer.showModal();
+        } else {
+            mobileDrawer.setAttribute('open', '');
+        }
         document.body.style.overflow = 'hidden';
         if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'true');
         if (mobileDrawerClose) mobileDrawerClose.focus();
     }
 
-    if (mobileMenuBtn && mobileDrawerBackdrop) {
+    if (mobileMenuBtn && mobileDrawer) {
+        mobileDrawer.addEventListener('cancel', () => {
+            restoreDrawerFocus = true;
+        });
+        mobileDrawer.addEventListener('close', handleMobileDrawerCloseCleanup);
+
         mobileMenuBtn.addEventListener('click', () => {
-            if (mobileDrawerBackdrop.hidden) {
+            if (!isMobileDrawerOpen()) {
                 openMobileDrawer();
             } else {
                 closeMobileDrawer(true);
@@ -2120,24 +2216,17 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             mobileDrawerClose.addEventListener('click', () => closeMobileDrawer(true));
         }
 
-        mobileDrawerBackdrop.addEventListener('click', (e) => {
-            if (e.target === mobileDrawerBackdrop) closeMobileDrawer(true);
+        mobileDrawer.addEventListener('click', (e) => {
+            if (e.target === mobileDrawer) closeMobileDrawer(true);
         });
 
-        mobileDrawerBackdrop.querySelectorAll('a').forEach(link => {
+        mobileDrawer.querySelectorAll('a').forEach(link => {
             link.addEventListener('click', () => closeMobileDrawer(false));
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !mobileDrawerBackdrop.hidden) {
-                e.preventDefault();
-                closeMobileDrawer(true);
-            }
         });
 
         const desktopMediaQuery = window.matchMedia('(min-width: 769px)');
         const handleViewportChange = (e) => {
-            if (e.matches && !mobileDrawerBackdrop.hidden) {
+            if (e.matches && isMobileDrawerOpen()) {
                 closeMobileDrawer(false);
             }
         };

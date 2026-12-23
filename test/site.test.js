@@ -298,6 +298,88 @@ test('index.html retains the https://okfgo.dev/install.sh install command', () =
     );
 });
 
+test('all 30 HTML pages in public/ use native <dialog> overlays, ARIA combobox, live result count, and label-in-name close button', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+
+    function collectHtmlFiles(dir) {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const fullPath = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                out.push(...collectHtmlFiles(fullPath));
+            } else if (entry.isFile() && entry.name.endsWith('.html')) {
+                out.push(fullPath);
+            }
+        }
+        return out;
+    }
+
+    const htmlFiles = collectHtmlFiles(publicDir);
+    assert.equal(htmlFiles.length, 30, `Expected 30 HTML pages in public/, found ${htmlFiles.length}`);
+
+    for (const filePath of htmlFiles) {
+        const html = readFileSync(filePath, 'utf8');
+        assert.match(
+            html,
+            /<dialog[^>]*id="search-modal"[^>]*aria-label="Search OKFgo documentation"[^>]*>/,
+            `${filePath} must use native <dialog id="search-modal">`
+        );
+        assert.doesNotMatch(
+            html,
+            /<div[^>]*id="search-modal"/,
+            `${filePath} must not use div#search-modal`
+        );
+        assert.match(
+            html,
+            /<dialog[^>]*id="mobile-drawer"[^>]*aria-label="Mobile Navigation"[^>]*>/,
+            `${filePath} must use native <dialog id="mobile-drawer">`
+        );
+        assert.doesNotMatch(
+            html,
+            /id="mobile-drawer-backdrop"|<aside[^>]*id="mobile-drawer"/,
+            `${filePath} must not use legacy mobile-drawer-backdrop or aside#mobile-drawer`
+        );
+        assert.match(
+            html,
+            /<input[^>]*id="search-modal-input"[^>]*role="combobox"[^>]*aria-autocomplete="list"[^>]*aria-controls="search-results"[^>]*aria-expanded="true"[^>]*>/,
+            `${filePath} must configure #search-modal-input as an ARIA combobox`
+        );
+        assert.match(
+            html,
+            /<button[^>]*id="search-esc-btn"[^>]*><span>Close<\/span><kbd aria-hidden="true">Esc<\/kbd><\/button>/,
+            `${filePath} must include visible Close text with hidden Esc keycap on #search-esc-btn`
+        );
+        assert.match(
+            html,
+            /<span[^>]*id="search-result-count"[^>]*aria-live="polite"[^>]*aria-atomic="true"[^>]*>/,
+            `${filePath} must configure #search-result-count as a polite atomic live region`
+        );
+    }
+});
+
+test('app.js and style.css implement native dialog lifecycle, valid listbox option ownership, and visible search input focus', () => {
+    const styleCss = readFileSync(resolve(rootDir, 'style.css'), 'utf8');
+
+    assert.match(appJs, /searchModal\.showModal\(/, 'app.js must open search modal via showModal()');
+    assert.match(appJs, /searchModal\.close\(/, 'app.js must close search modal via close()');
+    assert.match(appJs, /mobileDrawer\.showModal\(/, 'app.js must open mobile drawer via showModal()');
+    assert.match(appJs, /mobileDrawer\.close\(/, 'app.js must close mobile drawer via close()');
+    assert.match(appJs, /setAttribute\('aria-activedescendant'/, 'app.js must update aria-activedescendant');
+    assert.match(appJs, /groupEl\.setAttribute\('role',\s*'group'\)/, 'app.js must render search groups with role="group"');
+    assert.match(appJs, /link\.setAttribute\('role',\s*'option'\)/, 'app.js must render direct option links');
+    assert.match(appJs, /link\.setAttribute\('tabindex',\s*'-1'\)/, 'app.js must set tabindex="-1" on search options');
+    assert.doesNotMatch(appJs, /search-group-list/, 'app.js must not wrap listbox options in ul.search-group-list');
+
+    const searchInputRule = styleCss.match(/\.search-input\s*\{[^}]*\}/);
+    assert.ok(searchInputRule, 'style.css must define .search-input');
+    assert.doesNotMatch(searchInputRule[0], /outline:\s*none/, '.search-input must not set outline: none');
+    assert.match(styleCss, /\.search-input-row:has\(\.search-input:focus-visible\)/, 'style.css must style focused .search-input-row');
+    assert.match(styleCss, /\.search-input:focus-visible/, 'style.css must define .search-input:focus-visible fallback');
+    assert.match(styleCss, /dialog\.search-modal-dialog::backdrop/, 'style.css must style search modal ::backdrop');
+    assert.match(styleCss, /dialog\.mobile-drawer-dialog::backdrop/, 'style.css must style mobile drawer ::backdrop');
+});
+
 test('app.js loads WASM only on explicit interaction or shared #playground= permalink, not scroll or #playground hash', () => {
     const restoreBlockMatch = appJs.match(/restoreFromUrlHash\(\)\.then\(\(restoredFromHash\)\s*=>\s*\{([\s\S]*?)\n\s*\}\);/);
     assert.ok(restoreBlockMatch, 'restoreFromUrlHash().then block should exist in app.js');
@@ -465,5 +547,4 @@ test('app.js has no static external URL imports and loads Firebase dynamically i
         'initFirebaseAnalytics() must dynamically import firebase-analytics.js'
     );
 });
-
 
