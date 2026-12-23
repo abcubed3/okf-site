@@ -525,6 +525,8 @@ test('public/app.js and public/playground-worker.js stay byte-for-byte synced wi
             `public/${file} must match root ${file}`
         );
     }
+});
+
 test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
     const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
     assert.deepEqual(
@@ -546,5 +548,137 @@ test('app.js has no static external URL imports and loads Firebase dynamically i
         /import\(\s*["']https:\/\/www\.gstatic\.com\/firebasejs\/[^"']+\/firebase-analytics\.js["']\s*\)/,
         'initFirebaseAnalytics() must dynamically import firebase-analytics.js'
     );
+});
+
+test('all 7 guides and 20 CLI pages include TOC, Copy as Markdown, pagination, GitHub edit links, and companion index.md files', () => {
+    const guides = [
+        { file: 'harvesting.md', slug: 'harvesting', shortTitle: 'Harvesting Data' },
+        { file: 'assembly.md', slug: 'assembly', shortTitle: 'Context Assembly' },
+        { file: 'mcp.md', slug: 'mcp', shortTitle: 'Model Context Protocol (MCP)' },
+        { file: 'inspect.md', slug: 'inspect', shortTitle: 'Inspecting Bundles' },
+        { file: 'authentication.md', slug: 'authentication', shortTitle: 'Authentication' },
+        { file: 'MARKETPLACE_PUBLISHING.md', slug: 'marketplace-publishing', shortTitle: 'Marketplace Publishing' },
+        { file: 'mcp-apps-plan.md', slug: 'mcp-apps-plan', shortTitle: 'MCP Apps Interactive UI Plan' }
+    ];
+
+    for (let i = 0; i < guides.length; i++) {
+        const g = guides[i];
+        const htmlPath = resolve(publicDir, 'docs', 'guides', g.slug, 'index.html');
+        const mdPath = resolve(publicDir, 'docs', 'guides', g.slug, 'index.md');
+        const srcMdPath = resolve(rootDir, 'content', 'guides', g.file);
+
+        assert.ok(existsSync(htmlPath), `Missing guide HTML: ${htmlPath}`);
+        assert.ok(existsSync(mdPath), `Missing companion guide Markdown: ${mdPath}`);
+        assert.equal(
+            readFileSync(mdPath, 'utf8'),
+            readFileSync(srcMdPath, 'utf8'),
+            `Companion index.md for ${g.slug} must match content/guides/${g.file}`
+        );
+
+        const html = readFileSync(htmlPath, 'utf8');
+        assert.match(html, /class="docs-layout docs-layout--with-toc"/, `${g.slug} must use 3-column TOC layout`);
+        assert.match(html, /<aside class="docs-toc" aria-label="On this page">/, `${g.slug} must render desktop right-rail TOC`);
+        assert.match(html, /<details class="docs-toc-mobile">/, `${g.slug} must render collapsible mobile TOC drawer`);
+        assert.ok(
+            html.includes(`data-markdown-url="/docs/guides/${g.slug}/index.md"`),
+            `${g.slug} must include Copy as Markdown button pointing to its index.md`
+        );
+        assert.ok(html.includes('Copy as Markdown'), `${g.slug} must display Copy as Markdown label`);
+
+        const expectedEditUrl = `https://github.com/abcubed3/okf/blob/main/docs/${g.file}`;
+        assert.ok(html.includes(`href="${expectedEditUrl}"`), `${g.slug} must link to ${expectedEditUrl}`);
+        assert.ok(html.includes('Edit this page on GitHub'), `${g.slug} must include Edit this page on GitHub label`);
+
+        // Verify unique heading IDs on the page
+        const headingIds = Array.from(html.matchAll(/<h[1-4]\s+id="([^"]+)"/g), (m) => m[1]);
+        assert.equal(new Set(headingIds).size, headingIds.length, `${g.slug} must deduplicate repeated heading IDs`);
+
+        // Verify sequential pagination
+        if (i === 0) {
+            assert.doesNotMatch(html, /class="docs-pagination-card docs-pagination-prev"/, 'first guide must omit Previous');
+        } else {
+            const prev = guides[i - 1];
+            assert.ok(
+                html.includes(`href="/docs/guides/${prev.slug}/" class="docs-pagination-card docs-pagination-prev"`),
+                `${g.slug} must link Previous to ${prev.slug}`
+            );
+        }
+        if (i === guides.length - 1) {
+            assert.doesNotMatch(html, /class="docs-pagination-card docs-pagination-next"/, 'last guide must omit Next');
+        } else {
+            const next = guides[i + 1];
+            assert.ok(
+                html.includes(`href="/docs/guides/${next.slug}/" class="docs-pagination-card docs-pagination-next"`),
+                `${g.slug} must link Next to ${next.slug}`
+            );
+        }
+    }
+
+    const commands = JSON.parse(readFileSync(resolve(rootDir, 'content', 'cli-commands.json'), 'utf8'));
+    assert.equal(commands.length, 20, 'Expected 20 CLI commands');
+    const cliEditUrl = 'https://github.com/abcubed3/okf-site/blob/main/content/cli-commands.json';
+
+    for (let i = 0; i < commands.length; i++) {
+        const cmd = commands[i];
+        const htmlPath = resolve(publicDir, 'docs', 'cli', cmd.name, 'index.html');
+        const mdPath = resolve(publicDir, 'docs', 'cli', cmd.name, 'index.md');
+
+        assert.ok(existsSync(htmlPath), `Missing CLI HTML: ${htmlPath}`);
+        assert.ok(existsSync(mdPath), `Missing companion CLI Markdown: ${mdPath}`);
+
+        const md = readFileSync(mdPath, 'utf8');
+        assert.ok(md.startsWith(`# okf ${cmd.name}\n`), `${cmd.name}/index.md must start with # okf ${cmd.name}`);
+        assert.ok(md.includes('## Usage'), `${cmd.name}/index.md must include ## Usage`);
+        assert.ok(md.includes('## Flags'), `${cmd.name}/index.md must include ## Flags`);
+        assert.ok(md.includes(cmd.usage), `${cmd.name}/index.md must include command usage`);
+        if (cmd.subcommands && cmd.subcommands.length) {
+            assert.ok(md.includes('## Subcommands'), `${cmd.name}/index.md must include ## Subcommands`);
+        }
+        if (cmd.examples && cmd.examples.length) {
+            assert.ok(md.includes('## Examples'), `${cmd.name}/index.md must include ## Examples`);
+        }
+
+        const html = readFileSync(htmlPath, 'utf8');
+        assert.match(html, /class="docs-layout docs-layout--with-toc"/, `okf ${cmd.name} must use 3-column TOC layout`);
+        assert.match(html, /<aside class="docs-toc" aria-label="On this page">/, `okf ${cmd.name} must render desktop right-rail TOC`);
+        assert.match(html, /<details class="docs-toc-mobile">/, `okf ${cmd.name} must render collapsible mobile TOC drawer`);
+        assert.ok(
+            html.includes(`data-markdown-url="/docs/cli/${cmd.name}/index.md"`),
+            `okf ${cmd.name} must include Copy as Markdown button pointing to its index.md`
+        );
+        assert.ok(html.includes(`href="${cliEditUrl}"`), `okf ${cmd.name} must link to ${cliEditUrl}`);
+
+        if (i === 0) {
+            assert.doesNotMatch(html, /class="docs-pagination-card docs-pagination-prev"/, 'first CLI command must omit Previous');
+        } else {
+            const prev = commands[i - 1];
+            assert.ok(
+                html.includes(`href="/docs/cli/${prev.name}/" class="docs-pagination-card docs-pagination-prev"`),
+                `okf ${cmd.name} must link Previous to okf ${prev.name}`
+            );
+        }
+        if (i === commands.length - 1) {
+            assert.doesNotMatch(html, /class="docs-pagination-card docs-pagination-next"/, 'last CLI command must omit Next');
+        } else {
+            const next = commands[i + 1];
+            assert.ok(
+                html.includes(`href="/docs/cli/${next.name}/" class="docs-pagination-card docs-pagination-next"`),
+                `okf ${cmd.name} must link Next to okf ${next.name}`
+            );
+        }
+    }
+
+    const searchIndexBytes = readFileSync(resolve(publicDir, 'search-index.json')).length;
+    assert.ok(searchIndexBytes < 150 * 1024, `public/search-index.json must stay under 150 KB (got ${searchIndexBytes} bytes)`);
+});
+
+test('app.js implements Copy as Markdown caching/fallback and TOC IntersectionObserver scroll-spy', () => {
+    assert.match(appJs, /const\s+markdownCache\s*=\s*new\s+Map\(\)/, 'app.js must cache fetched Markdown in memory');
+    assert.match(appJs, /\.btn-copy-markdown/, 'app.js must bind Copy as Markdown buttons');
+    assert.match(appJs, /Copied!/, 'app.js must show Copied! feedback');
+    assert.match(appJs, /Copy failed/, 'app.js must show fallback error feedback when fetch fails');
+    assert.match(appJs, /Clipboard blocked/, 'app.js must show fallback error feedback when clipboard is blocked');
+    assert.match(appJs, /new\s+IntersectionObserver\(/, 'app.js must register IntersectionObserver for TOC scroll-spy');
+    assert.match(appJs, /\.docs-toc-link\[data-toc-target\]/, 'app.js must track docs TOC links');
 });
 
