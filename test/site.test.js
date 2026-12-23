@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -222,13 +222,107 @@ test('all local assets referenced by index.html and app.js exist in root and pub
     assert.equal(jpgBytes[2], 0xff);
 });
 
-test('all GitHub Actions in deployment workflows are pinned to 40-char commit SHAs with version comments', () => {
-    const workflowFiles = [
-        '.github/workflows/firebase-hosting-merge.yml',
-        '.github/workflows/firebase-hosting-pull-request.yml'
-    ];
-    const pinnedUsesRe = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s+#\s+v\d+/;
-    const localReusableWorkflowRe = /^\.\/\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/;
+const localWorkflowUsesRe = /^\.\/\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/;
+const pinnedUsesRe = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}\s+#\s+v\d+/;
+
+function validateWorkflowUsesSpec(spec, baseDir = rootDir) {
+    if (spec.startsWith('./')) {
+        const segments = spec.split('/');
+        if (segments.includes('..') || !localWorkflowUsesRe.test(spec)) {
+            return {
+                ok: false,
+                reason: `invalid local workflow reference: ${spec}`
+            };
+        }
+        const workflowsDir = resolve(baseDir, '.github/workflows');
+        const targetPath = resolve(baseDir, spec);
+        if (dirname(targetPath) !== workflowsDir || !existsSync(targetPath) || !statSync(targetPath).isFile()) {
+            return {
+                ok: false,
+                reason: `local workflow target does not exist: ${spec}`
+            };
+        }
+        return { ok: true };
+    }
+
+    const refPath = spec.split('@')[0];
+    if (refPath.split('/').includes('..') || !pinnedUsesRe.test(spec)) {
+        return {
+            ok: false,
+            reason: `unpinned action reference: ${spec}`
+        };
+    }
+
+    return { ok: true };
+}
+
+test('validateWorkflowUsesSpec accepts pinned actions and existing local workflows and rejects unsafe references', () => {
+    // Valid pinned external actions and external reusable workflows
+    assert.equal(
+        validateWorkflowUsesSpec('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1').ok,
+        true
+    );
+    assert.equal(
+        validateWorkflowUsesSpec('owner/repo/.github/workflows/ci.yml@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v1.0.0').ok,
+        true
+    );
+
+    // Valid local reusable workflow that exists in .github/workflows/
+    assert.equal(
+        validateWorkflowUsesSpec('./.github/workflows/ci.yml').ok,
+        true
+    );
+
+    // Floating tags (external actions and external reusable workflows)
+    assert.equal(
+        validateWorkflowUsesSpec('actions/setup-node@v4').ok,
+        false
+    );
+    assert.equal(
+        validateWorkflowUsesSpec('owner/repo/.github/workflows/ci.yml@main').ok,
+        false
+    );
+
+    // Missing version comments
+    assert.equal(
+        validateWorkflowUsesSpec('actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce').ok,
+        false
+    );
+
+    // Missing local workflow file
+    assert.equal(
+        validateWorkflowUsesSpec('./.github/workflows/does-not-exist.yml').ok,
+        false
+    );
+
+    // Traversal paths and paths outside .github/workflows/
+    assert.equal(
+        validateWorkflowUsesSpec('./.github/workflows/../dependabot.yml').ok,
+        false
+    );
+    assert.equal(
+        validateWorkflowUsesSpec('../.github/workflows/ci.yml').ok,
+        false
+    );
+    assert.equal(
+        validateWorkflowUsesSpec('./scripts/ci.yml').ok,
+        false
+    );
+    assert.equal(
+        validateWorkflowUsesSpec('./.github/workflows/sub/ci.yml').ok,
+        false
+    );
+});
+
+test('all GitHub Actions in workflows are pinned to 40-char commit SHAs with version comments or call existing local workflows', () => {
+    const workflowsDir = resolve(rootDir, '.github/workflows');
+    const workflowFiles = readdirSync(workflowsDir)
+        .filter((name) => /\.ya?ml$/i.test(name))
+        .sort()
+        .map((name) => `.github/workflows/${name}`);
+
+    assert.ok(workflowFiles.length > 0, '.github/workflows/ should contain at least one workflow file');
+    assert.ok(workflowFiles.includes('.github/workflows/ci.yml'), '.github/workflows/ci.yml should be audited');
 
     for (const relPath of workflowFiles) {
         const content = readFileSync(resolve(rootDir, relPath), 'utf8');
@@ -240,17 +334,10 @@ test('all GitHub Actions in deployment workflows are pinned to 40-char commit SH
         assert.ok(usesLines.length > 0, `${relPath} should contain at least one uses: step`);
         for (const line of usesLines) {
             const spec = line.replace(/^(?:-\s+)?uses:\s+/, '').trim();
-            if (localReusableWorkflowRe.test(spec)) {
-                assert.ok(
-                    existsSync(resolve(rootDir, spec)),
-                    `${relPath} references missing local reusable workflow: ${spec}`
-                );
-                continue;
-            }
-            assert.match(
-                spec,
-                pinnedUsesRe,
-                `${relPath} has unpinned action reference: ${spec}`
+            const result = validateWorkflowUsesSpec(spec, rootDir);
+            assert.ok(
+                result.ok,
+                `${relPath} has ${result.reason}`
             );
         }
         assert.ok(
@@ -525,6 +612,8 @@ test('public/app.js and public/playground-worker.js stay byte-for-byte synced wi
             `public/${file} must match root ${file}`
         );
     }
+});
+
 test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
     const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
     assert.deepEqual(
