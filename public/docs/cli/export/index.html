@@ -264,37 +264,38 @@
         </div>
     </footer>
     <!-- Command-Palette Search Modal -->
-    <div class="search-modal-backdrop" id="search-modal" role="dialog" aria-modal="true" aria-label="Search OKFgo documentation" hidden>
+    <dialog class="search-modal-dialog" id="search-modal" aria-label="Search OKFgo documentation">
         <div class="search-modal">
             <div class="search-input-row">
                 <svg class="search-modal-icon" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" class="search-input" id="search-modal-input" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
+                <input type="text" class="search-input" id="search-modal-input" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="true" placeholder="Search commands, flags, docs, and guides..." autocomplete="off" spellcheck="false" aria-label="Search commands, flags, docs, and guides">
                 <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear search query" hidden>
                     <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
                 </button>
-                <button type="button" class="search-esc-btn" id="search-esc-btn" aria-label="Close search">Esc</button>
+                <button type="button" class="search-esc-btn" id="search-esc-btn"><span>Close</span><kbd aria-hidden="true">Esc</kbd></button>
             </div>
             <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+            <div class="search-empty" id="search-empty" hidden></div>
             <div class="search-modal-footer">
                 <div class="search-footer-hints">
                     <span><kbd>↑↓</kbd> Navigate</span>
                     <span><kbd>↵</kbd> Open</span>
                     <span><kbd>Esc</kbd> Close</span>
                 </div>
-                <span class="search-result-count" id="search-result-count"></span>
+                <span class="search-result-count" id="search-result-count" aria-live="polite" aria-atomic="true"></span>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <!-- Mobile Navigation Drawer -->
-    <div class="mobile-drawer-backdrop" id="mobile-drawer-backdrop" hidden>
-        <aside class="mobile-drawer" id="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+    <dialog class="mobile-drawer-dialog" id="mobile-drawer" aria-label="Mobile Navigation">
+        <div class="mobile-drawer-panel">
             <div class="mobile-drawer-header">
                 <a href="/" class="logo-group">
                     <img src="/favicon.svg" alt="OKF-go Logo" class="header-logo-icon" width="28" height="28">
@@ -322,8 +323,8 @@
                 </a>
                 <a href="/#quickstart" class="btn btn-primary mobile-drawer-btn">Get Started</a>
             </div>
-        </aside>
-    </div>
+        </div>
+    </dialog>
 
     <script type="module" src="/app.js"></script>
 </body>
