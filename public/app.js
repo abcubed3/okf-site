@@ -574,7 +574,6 @@ jobs:
     }
 
     // 6. LIVE CONCEPT PARSER PLAYGROUND (WASM WORKER + HEURISTIC FALLBACK)
-    const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
     const templateTabsContainer = document.getElementById('template-tabs');
@@ -624,7 +623,8 @@ jobs:
 
     const DEFAULT_MAX_TOKENS = 4000;
     const MAX_SHARE_HASH_BYTES = 8192;
-    const WASM_TIMEOUT_MS = 5000;
+    const WASM_INIT_TIMEOUT_MS = 30000;
+    const WASM_PARSE_TIMEOUT_MS = 5000;
     const WASM_ASSET_VERSION = '0.3.0';
 
     const PLAYGROUND_TEMPLATES = {
@@ -780,6 +780,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         activeView: 'summary',
         encoding: encodingSelect ? encodingSelect.value : 'o200k_base',
         engineMode: 'idle', // 'idle' | 'loading' | 'wasm' | 'fallback'
+        wasmCanRetry: false,
         lastValidResult: null,
         latestResult: null,
         worker: null,
@@ -831,6 +832,17 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             engineStatusPill.classList.add('engine-loading');
         }
         engineStatusText.textContent = text;
+        if (mode === 'fallback' && state.wasmCanRetry) {
+            engineStatusPill.setAttribute('role', 'button');
+            engineStatusPill.setAttribute('tabindex', '0');
+            engineStatusPill.setAttribute('title', 'Click to retry WASM initialization');
+            engineStatusPill.style.cursor = 'pointer';
+        } else {
+            engineStatusPill.removeAttribute('role');
+            engineStatusPill.removeAttribute('tabindex');
+            engineStatusPill.removeAttribute('title');
+            engineStatusPill.style.cursor = '';
+        }
     }
 
     function setParserStatus(type, message) {
@@ -1349,7 +1361,8 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         }
     }
 
-    function fallbackToHeuristic(reason) {
+    function fallbackToHeuristic(reason, options = {}) {
+        const retryable = Boolean(options && options.retryable);
         if (state.workerInitTimer) {
             clearTimeout(state.workerInitTimer);
             state.workerInitTimer = null;
@@ -1365,7 +1378,8 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             state.worker = null;
         }
         state.workerReady = false;
-        setEngineStatus('fallback', 'Heuristic Fallback');
+        state.wasmCanRetry = retryable;
+        setEngineStatus('fallback', retryable ? 'Heuristic Fallback · Retry WASM' : 'Heuristic Fallback');
         if (reason) {
             console.warn('[OKF Playground] Falling back to heuristic mode:', reason);
         }
@@ -1375,12 +1389,13 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
     }
 
     function ensureWasmWorker() {
-        if (state.engineMode === 'fallback' || state.worker || !playgroundTextarea) return;
+        if ((state.engineMode === 'fallback' && !state.wasmCanRetry) || state.worker || !playgroundTextarea) return;
         if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
-            fallbackToHeuristic('Web Worker or WebAssembly unavailable');
+            fallbackToHeuristic('Web Worker or WebAssembly unavailable', { retryable: false });
             return;
         }
 
+        state.wasmCanRetry = false;
         setEngineStatus('loading', 'Loading WASM...');
         try {
             const worker = new Worker('./playground-worker.js');
@@ -1388,9 +1403,9 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
 
             state.workerInitTimer = setTimeout(() => {
                 if (!state.workerReady) {
-                    fallbackToHeuristic(`WASM worker initialization exceeded ${WASM_TIMEOUT_MS}ms timeout`);
+                    fallbackToHeuristic(`WASM worker initialization exceeded ${WASM_INIT_TIMEOUT_MS}ms timeout`, { retryable: true });
                 }
-            }, WASM_TIMEOUT_MS);
+            }, WASM_INIT_TIMEOUT_MS);
 
             worker.addEventListener('message', (event) => {
                 const msg = event.data || {};
@@ -1400,6 +1415,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                         state.workerInitTimer = null;
                     }
                     state.workerReady = true;
+                    state.wasmCanRetry = false;
                     setEngineStatus('wasm', 'WASM Engine · CLI Parity');
                     scheduleParse(true);
                 } else if (msg.type === 'result') {
@@ -1412,19 +1428,19 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                         applyParseResult(msg.data);
                     }
                 } else if (msg.type === 'init-error' || msg.type === 'fatal') {
-                    fallbackToHeuristic(msg.error || 'WASM initialization failed');
+                    fallbackToHeuristic(msg.error || 'WASM initialization failed', { retryable: msg.type === 'init-error' });
                 } else if (msg.type === 'parse-error') {
                     const timer = state.pendingTimers.get(msg.id);
                     if (timer) {
                         clearTimeout(timer);
                         state.pendingTimers.delete(msg.id);
                     }
-                    fallbackToHeuristic(msg.error || 'WASM parse error');
+                    fallbackToHeuristic(msg.error || 'WASM parse error', { retryable: true });
                 }
             });
 
             worker.addEventListener('error', (err) => {
-                fallbackToHeuristic(err && err.message ? err.message : 'Worker error');
+                fallbackToHeuristic(err && err.message ? err.message : 'Worker error', { retryable: true });
             });
 
             worker.postMessage({
@@ -1433,7 +1449,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                 execUrl: `./wasm/wasm_exec.js?v=${WASM_ASSET_VERSION}`,
             });
         } catch (err) {
-            fallbackToHeuristic(err && err.message ? err.message : String(err));
+            fallbackToHeuristic(err && err.message ? err.message : String(err), { retryable: true });
         }
     }
 
@@ -1447,9 +1463,9 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             const timer = setTimeout(() => {
                 if (state.pendingTimers.has(reqId)) {
                     state.pendingTimers.delete(reqId);
-                    fallbackToHeuristic(`WASM parse timed out after ${WASM_TIMEOUT_MS}ms`);
+                    fallbackToHeuristic(`WASM parse timed out after ${WASM_PARSE_TIMEOUT_MS}ms`, { retryable: true });
                 }
-            }, WASM_TIMEOUT_MS);
+            }, WASM_PARSE_TIMEOUT_MS);
             state.pendingTimers.set(reqId, timer);
 
             state.worker.postMessage({
@@ -1715,8 +1731,23 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             });
         }
 
+        if (engineStatusPill) {
+            const retryWasm = () => {
+                if (state.engineMode === 'fallback' && state.wasmCanRetry) {
+                    ensureWasmWorker();
+                }
+            };
+            engineStatusPill.addEventListener('click', retryWasm);
+            engineStatusPill.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    retryWasm();
+                }
+            });
+        }
+
         // Wire editor input & focus (lazy-loads WASM on interaction).
-        playgroundTextarea.addEventListener('focus', ensureWasmWorker, { once: true });
+        playgroundTextarea.addEventListener('focus', ensureWasmWorker);
         playgroundTextarea.addEventListener('input', () => {
             ensureWasmWorker();
             scheduleParse(false);
@@ -1727,17 +1758,9 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             // Initial instant heuristic render so first paint has zero WASM blocking.
             runParseNow();
 
-            // Lazy-load WASM worker only when user scrolls near #playground or opened a shared link.
-            if (restoredFromHash || window.location.hash === '#playground') {
+            // Lazy-load WASM worker only on explicit user interaction or shared #playground= permalink restore.
+            if (restoredFromHash) {
                 ensureWasmWorker();
-            } else if (playgroundSection && 'IntersectionObserver' in window) {
-                const observer = new IntersectionObserver((entries) => {
-                    if (entries.some(entry => entry.isIntersecting)) {
-                        observer.disconnect();
-                        ensureWasmWorker();
-                    }
-                }, { rootMargin: '250px 0px' });
-                observer.observe(playgroundSection);
             }
         });
     }
