@@ -11,6 +11,8 @@ const DOCS_OUT_DIR = path.join(PUBLIC_DIR, 'docs');
 const CONTENT_DIR = path.join(SITE_ROOT, 'content');
 const GUIDES_SRC_DIR = path.join(CONTENT_DIR, 'guides');
 const SIBLING_OKF_DOCS = process.env.OKF_DOCS_DIR || path.resolve(SITE_ROOT, '..', 'okf', 'docs');
+const SITE_ORIGIN = 'https://okfgo.dev';
+const LLMS_FULL_MAX_BYTES = 150 * 1024;
 
 const GUIDES_META = [
   {
@@ -53,7 +55,8 @@ const GUIDES_META = [
     file: 'mcp-apps-plan.md',
     slug: 'mcp-apps-plan',
     title: 'MCP Apps Interactive UI Plan',
-    summary: 'Architecture and implementation plan for interactive UI extensions alongside OKF MCP tools.'
+    summary: 'Architecture and implementation plan for interactive UI extensions alongside OKF MCP tools.',
+    optional: true
   }
 ];
 
@@ -512,7 +515,12 @@ function renderSidebar(commands, activePath) {
 </aside>`;
 }
 
-function renderPage({ title, description, activeNav, activePath, commands, mainHtml }) {
+function renderPage({ title, description, activeNav, activePath, markdownPath, commands, mainHtml }) {
+  const canonicalUrl = `${SITE_ORIGIN}${activePath}`;
+  const markdownUrl = markdownPath ? `${SITE_ORIGIN}${markdownPath}` : '';
+  const alternateLink = markdownUrl
+    ? `\n    <link rel="alternate" type="text/markdown" title="${escapeHtml(title)} (Markdown)" href="${escapeHtml(markdownUrl)}">`
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -520,6 +528,7 @@ function renderPage({ title, description, activeNav, activePath, commands, mainH
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${escapeHtml(title)} | OKFgo Docs</title>
     <meta name="description" content="${escapeHtml(description)}">
+    <link rel="canonical" href="${escapeHtml(canonicalUrl)}">${alternateLink}
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -570,6 +579,270 @@ function writeFileEnsureDir(targetPath, content) {
   fs.writeFileSync(targetPath, content, 'utf8');
 }
 
+function escapeMarkdownTableCell(str) {
+  return String(str).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
+function rewriteMarkdownHrefForMirror(href) {
+  const trimmed = href.trim();
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('#') || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  const [filePart, hashPart] = trimmed.split('#');
+  const base = path.basename(filePart);
+  const match = GUIDES_META.find((g) => g.file.toLowerCase() === base.toLowerCase());
+  if (match) {
+    return `${SITE_ORIGIN}/docs/guides/${match.slug}.md${hashPart ? '#' + hashPart : ''}`;
+  }
+  if (base.toLowerCase() === 'readme.md') {
+    return `${SITE_ORIGIN}/docs/index.md`;
+  }
+  return `https://github.com/abcubed3/okf/blob/main/docs/${trimmed}`;
+}
+
+function renderGuideMarkdown(rawMd) {
+  const lines = rawMd.replace(/\r\n/g, '\n').split('\n');
+  let inFence = false;
+  const rewritten = lines.map((line) => {
+    if (/^```/.test(line.trim())) {
+      inFence = !inFence;
+      return line;
+    }
+    if (inFence) return line;
+    return line.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (full, label, href) => {
+      return `[${label}](${rewriteMarkdownHrefForMirror(href)})`;
+    });
+  });
+  return `${rewritten.join('\n').trim()}\n`;
+}
+
+function renderHomepageMarkdown(commands) {
+  const publicGuides = GUIDES_META.filter((g) => !g.optional);
+  const sectionBullets = HOMEPAGE_SECTIONS.map(
+    (s) => `- **${s.title}**: ${s.summary}`
+  ).join('\n');
+  const guideBullets = publicGuides
+    .map((g) => `- [${g.title}](${SITE_ORIGIN}/docs/guides/${g.slug}.md): ${g.summary}`)
+    .join('\n');
+
+  return `# OKF-go
+
+> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, single-binary Go CLI for the Open Knowledge Format (OKF v0.3).
+
+- Website: ${SITE_ORIGIN}/
+- LLM Index: ${SITE_ORIGIN}/llms.txt
+- Full Documentation: ${SITE_ORIGIN}/llms-full.txt
+- Documentation Hub: ${SITE_ORIGIN}/docs/index.md
+- CLI Command Reference (${commands.length} commands): ${SITE_ORIGIN}/docs/cli/index.md
+- GitHub: https://github.com/abcubed3/okf
+
+## Quickstart Installation
+
+\`\`\`bash
+curl -sSfL https://okfgo.dev/install.sh | sh
+\`\`\`
+
+Alternative installation via Go (requires Go 1.27+):
+
+\`\`\`bash
+go install github.com/abcubed3/okf/cmd/okf@latest
+\`\`\`
+
+## Core Workflow
+
+1. **Harvest or author**: Run \`okf init ./knowledge\` or \`okf harvest db|openapi|proto|git|web\` to generate OKF v0.3 Markdown concepts.
+2. **Validate links & trust**: Run \`okf lint ./knowledge --strict\` to verify frontmatter schemas, provenance, freshness, and relative links.
+3. **Serve AI agents**: Run \`okf mcp --bundle ./knowledge\`, \`okf agent setup\`, \`okf skill export\`, or \`okf assemble <id>\`.
+
+## Site Overview
+
+${sectionBullets}
+
+## User Guides
+
+${guideBullets}
+`;
+}
+
+function renderDocsHubMarkdown(commands) {
+  const guideLinks = GUIDES_META.map(
+    (g) => `- [${g.title}](${SITE_ORIGIN}/docs/guides/${g.slug}.md): ${g.summary}`
+  ).join('\n');
+
+  return `# OKFgo Documentation
+
+> Everything you need to harvest schemas, validate OKF v0.3 knowledge bundles, assemble deterministic BFS context, and serve AI agents via MCP or Agent Skills.
+
+Canonical URL: ${SITE_ORIGIN}/docs/
+
+## Quick Access
+
+- [CLI Command Reference (All ${commands.length} Subcommands)](${SITE_ORIGIN}/docs/cli/index.md): Complete syntax, structured flag tables, defaults, and copyable examples for every \`okf\` command.
+- [\`okf assemble\`](${SITE_ORIGIN}/docs/cli/assemble.md): Assemble bounded BFS context from a seed concept within token and character limits.
+- [\`okf harvest\`](${SITE_ORIGIN}/docs/cli/harvest.md): Extract concepts from Postgres, MySQL, BigQuery, Spanner, OpenAPI, Protobuf, Git, or web docs.
+- [\`okf mcp\`](${SITE_ORIGIN}/docs/cli/mcp.md): Start the Model Context Protocol server over stdio or HTTP for Claude, Cursor, and Antigravity.
+
+## In-Depth Guides
+
+${guideLinks}
+`;
+}
+
+function renderCliIndexMarkdown(commands) {
+  const sections = GROUP_ORDER.map((group) => {
+    const groupCmds = commands.filter((c) => c.group === group);
+    if (!groupCmds.length) return '';
+    const items = groupCmds
+      .map((cmd) => {
+        const aliasNote =
+          cmd.aliases && cmd.aliases.length
+            ? ` (aliases: ${cmd.aliases.map((a) => `\`okf ${a}\``).join(', ')})`
+            : '';
+        return `- [\`okf ${cmd.name}\`](${SITE_ORIGIN}/docs/cli/${cmd.name}.md)${aliasNote}: ${cmd.summary}`;
+      })
+      .join('\n');
+    return `## ${group}\n\n${items}`;
+  })
+    .filter(Boolean)
+    .join('\n\n');
+
+  return `# OKF CLI Commands (${commands.length})
+
+> Every subcommand shipped in the single-binary \`okf\` Go CLI, grouped by workflow.
+
+Canonical URL: ${SITE_ORIGIN}/docs/cli/
+
+${sections}
+`;
+}
+
+function renderCliCommandMarkdown(cmd, { headingLevel = 1, includeMetadataLinks = true } = {}) {
+  const h = '#'.repeat(headingLevel);
+  const subH = '#'.repeat(headingLevel + 1);
+  const parts = [];
+
+  parts.push(`${h} \`okf ${cmd.name}\``);
+
+  const metaBits = [`Group: ${cmd.group}`];
+  if (cmd.aliases && cmd.aliases.length) {
+    metaBits.push(`Aliases: ${cmd.aliases.map((a) => `\`okf ${a}\``).join(', ')}`);
+  }
+  if (includeMetadataLinks) {
+    metaBits.push(`Canonical URL: ${SITE_ORIGIN}/docs/cli/${cmd.name}/`);
+  }
+  parts.push(metaBits.join(' | '));
+  parts.push(cmd.description);
+
+  parts.push(`${subH} Usage\n\n\`\`\`bash\n${cmd.usage}\n\`\`\``);
+
+  if (cmd.subcommands && cmd.subcommands.length) {
+    const rows = cmd.subcommands
+      .map(
+        (sc) =>
+          `| \`okf ${escapeMarkdownTableCell(cmd.name)} ${escapeMarkdownTableCell(sc.name)}\` | ${escapeMarkdownTableCell(sc.description)} |`
+      )
+      .join('\n');
+    parts.push(
+      `${subH} Subcommands\n\n| Subcommand | Description |\n| --- | --- |\n${rows}`
+    );
+  }
+
+  if (cmd.flags && cmd.flags.length) {
+    const rows = cmd.flags
+      .map((f) => {
+        const flagName = `\`${escapeMarkdownTableCell(f.name)}\``;
+        const shorthand = f.shorthand ? `\`${escapeMarkdownTableCell(f.shorthand)}\`` : '—';
+        const defVal = f.default !== '' ? `\`${escapeMarkdownTableCell(f.default)}\`` : '—';
+        const desc = escapeMarkdownTableCell(f.description);
+        return `| ${flagName} | ${shorthand} | ${defVal} | ${desc} |`;
+      })
+      .join('\n');
+    parts.push(
+      `${subH} Flags\n\n| Flag | Shorthand | Default | Description |\n| --- | --- | --- | --- |\n${rows}`
+    );
+  } else {
+    parts.push(
+      `${subH} Flags\n\nThis command takes no command-specific flags. Pass \`--help\` for usage details.`
+    );
+  }
+
+  if (cmd.examples && cmd.examples.length) {
+    const examplesMd = cmd.examples
+      .map((ex) => `${ex.label}:\n\n\`\`\`bash\n${ex.command}\n\`\`\``)
+      .join('\n\n');
+    parts.push(`${subH} Examples\n\n${examplesMd}`);
+  }
+
+  return `${parts.join('\n\n')}\n`;
+}
+
+function renderLlmsTxt(commands, builtGuides) {
+  const publicGuides = builtGuides.filter((g) => !g.optional);
+  const optionalGuides = builtGuides.filter((g) => g.optional);
+
+  const guideLines = publicGuides
+    .map((g) => `- [${g.title}](${SITE_ORIGIN}/docs/guides/${g.slug}.md): ${g.summary}`)
+    .join('\n');
+
+  const cliLines = commands
+    .map((cmd) => `- [okf ${cmd.name}](${SITE_ORIGIN}/docs/cli/${cmd.name}.md): ${cmd.summary}`)
+    .join('\n');
+
+  const optionalSection = optionalGuides.length
+    ? `\n## Optional\n\n${optionalGuides
+        .map((g) => `- [${g.title}](${SITE_ORIGIN}/docs/guides/${g.slug}.md): ${g.summary}`)
+        .join('\n')}\n`
+    : '';
+
+  return `# OKF-go
+
+> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, single-binary Go CLI for the Open Knowledge Format (OKF v0.3).
+
+Quickstart install: \`curl -sSfL https://okfgo.dev/install.sh | sh\`
+
+## Documentation
+
+- [Full Documentation (Single File)](${SITE_ORIGIN}/llms-full.txt): Combined OKF-go overview, CLI command reference, and public user guides in one Markdown file.
+- [OKF-go Overview](${SITE_ORIGIN}/index.md): Project overview, quickstart install commands, core workflow, and site sections.
+- [Documentation Hub](${SITE_ORIGIN}/docs/index.md): Overview of OKFgo guides and CLI documentation.
+- [CLI Command Reference Index](${SITE_ORIGIN}/docs/cli/index.md): All ${commands.length} okf CLI subcommands grouped by workflow.
+
+## Guides
+
+${guideLines}
+
+## CLI Commands
+
+${cliLines}
+${optionalSection}`;
+}
+
+function renderLlmsFullTxt({ indexMd, commands, builtGuides }) {
+  const publicGuides = builtGuides.filter((g) => !g.optional);
+  const sections = [
+    indexMd.trim(),
+    `# CLI Command Reference (${commands.length} Commands)\n\n${commands
+      .map((cmd) => renderCliCommandMarkdown(cmd, { headingLevel: 2, includeMetadataLinks: false }).trim())
+      .join('\n\n---\n\n')}`,
+    `# User Guides\n\n${publicGuides
+      .map((g) => `<!-- Source: ${SITE_ORIGIN}/docs/guides/${g.slug}.md -->\n\n${g.markdown.trim()}`)
+      .join('\n\n---\n\n')}`
+  ];
+
+  return `${sections.join('\n\n---\n\n')}\n`;
+}
+
+function renderSitemapXml(canonicalPaths) {
+  const urlEntries = canonicalPaths
+    .map((urlPath) => `  <url>\n    <loc>${escapeHtml(`${SITE_ORIGIN}${urlPath}`)}</loc>\n  </url>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urlEntries}
+</urlset>
+`;
+}
+
 function buildDocs() {
   syncGuidesFromSiblingRepo();
 
@@ -582,6 +855,13 @@ function buildDocs() {
   fs.mkdirSync(DOCS_OUT_DIR, { recursive: true });
 
   const searchIndex = [];
+  const sitemapPaths = ['/'];
+  const builtGuides = [];
+  let mdMirrorCount = 0;
+
+  // 0. Build public/index.md (homepage Markdown mirror)
+  const indexMd = renderHomepageMarkdown(commands);
+  writeFileEnsureDir(path.join(PUBLIC_DIR, 'index.md'), indexMd);
 
   // 1. Build /docs/ overview hub
   const guideCardsHtml = GUIDES_META.map(
@@ -642,10 +922,14 @@ function buildDocs() {
       description: 'Official OKFgo CLI reference and guides for Open Knowledge Format v0.3.',
       activeNav: 'docs',
       activePath: '/docs/',
+      markdownPath: '/docs/index.md',
       commands,
       mainHtml: docsHubHtml
     })
   );
+  writeFileEnsureDir(path.join(DOCS_OUT_DIR, 'index.md'), renderDocsHubMarkdown(commands));
+  mdMirrorCount++;
+  sitemapPaths.push('/docs/');
 
   searchIndex.push({
     id: 'docs-overview',
@@ -702,10 +986,14 @@ function buildDocs() {
       description: `Complete reference for all ${commands.length} okf CLI subcommands with flag tables and examples.`,
       activeNav: 'cli',
       activePath: '/docs/cli/',
+      markdownPath: '/docs/cli/index.md',
       commands,
       mainHtml: cliIndexHtml
     })
   );
+  writeFileEnsureDir(path.join(DOCS_OUT_DIR, 'cli', 'index.md'), renderCliIndexMarkdown(commands));
+  mdMirrorCount++;
+  sitemapPaths.push('/docs/cli/');
 
   searchIndex.push({
     id: 'docs-cli-index',
@@ -841,10 +1129,17 @@ function buildDocs() {
         description: cmd.summary,
         activeNav: 'cli',
         activePath: `/docs/cli/${cmd.name}/`,
+        markdownPath: `/docs/cli/${cmd.name}.md`,
         commands,
         mainHtml: cmdMainHtml
       })
     );
+    writeFileEnsureDir(
+      path.join(DOCS_OUT_DIR, 'cli', `${cmd.name}.md`),
+      renderCliCommandMarkdown(cmd)
+    );
+    mdMirrorCount++;
+    sitemapPaths.push(`/docs/cli/${cmd.name}/`);
 
     searchIndex.push({
       id: `cli-${cmd.name}`,
@@ -893,10 +1188,16 @@ function buildDocs() {
         description: guide.summary,
         activeNav: 'docs',
         activePath: `/docs/guides/${guide.slug}/`,
+        markdownPath: `/docs/guides/${guide.slug}.md`,
         commands,
         mainHtml: guideMainHtml
       })
     );
+    const guideMd = renderGuideMarkdown(rawMd);
+    writeFileEnsureDir(path.join(DOCS_OUT_DIR, 'guides', `${guide.slug}.md`), guideMd);
+    mdMirrorCount++;
+    sitemapPaths.push(`/docs/guides/${guide.slug}/`);
+    builtGuides.push({ ...guide, markdown: guideMd });
 
     searchIndex.push({
       id: `guide-${guide.slug}`,
@@ -932,8 +1233,28 @@ function buildDocs() {
   }
   writeFileEnsureDir(path.join(PUBLIC_DIR, 'search-index.json'), indexJson);
 
+  // 7. Write public/llms.txt, public/llms-full.txt (with size budget), and public/sitemap.xml
+  const llmsTxt = renderLlmsTxt(commands, builtGuides);
+  writeFileEnsureDir(path.join(PUBLIC_DIR, 'llms.txt'), llmsTxt);
+
+  const llmsFullTxt = renderLlmsFullTxt({ indexMd, commands, builtGuides });
+  const llmsFullBytes = Buffer.byteLength(llmsFullTxt, 'utf8');
+  if (llmsFullBytes >= LLMS_FULL_MAX_BYTES) {
+    throw new Error(
+      `llms-full.txt exceeds ${Math.round(LLMS_FULL_MAX_BYTES / 1024)} KB limit (${llmsFullBytes} bytes)`
+    );
+  }
+  writeFileEnsureDir(path.join(PUBLIC_DIR, 'llms-full.txt'), llmsFullTxt);
+
+  const sitemapXml = renderSitemapXml(sitemapPaths);
+  writeFileEnsureDir(path.join(PUBLIC_DIR, 'sitemap.xml'), sitemapXml);
+
   console.log(
-    `Built static docs: ${commands.length} CLI command pages, ${GUIDES_META.length} guides, ` +
+    `Built static docs: ${commands.length} CLI command pages, ${builtGuides.length} guides, ` +
+      `${mdMirrorCount} docs .md mirrors + index.md, ` +
+      `llms.txt (${(Buffer.byteLength(llmsTxt, 'utf8') / 1024).toFixed(1)} KB), ` +
+      `llms-full.txt (${(llmsFullBytes / 1024).toFixed(1)} KB), ` +
+      `sitemap.xml (${sitemapPaths.length} URLs), ` +
       `search-index.json (${searchIndex.length} records, ${(indexBytes / 1024).toFixed(1)} KB)`
   );
 }
