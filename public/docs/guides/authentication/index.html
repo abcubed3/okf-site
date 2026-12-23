@@ -94,7 +94,7 @@
     </header>
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="docs-layout docs-layout--with-toc">
             <aside class="docs-sidebar" aria-label="Documentation Navigation">
     <div class="docs-sidebar-section">
         <div class="docs-sidebar-heading">Getting Started</div>
@@ -143,11 +143,36 @@
 </aside>
             <article class="docs-content">
                 
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <div class="docs-page-header-bar">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <span>Authentication Guide</span>
       </nav>
+    <button class="btn-copy-markdown" type="button" data-markdown-url="/docs/guides/authentication/index.md" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>
+</div>
+      <details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#bigquery" class="docs-toc-link active" data-toc-target="bigquery" aria-current="location">BigQuery</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#cloud-spanner" class="docs-toc-link" data-toc-target="cloud-spanner">Cloud Spanner</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#recommended-authentication-approaches" class="docs-toc-link" data-toc-target="recommended-authentication-approaches">Recommended Authentication Approaches</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-local-development-developer-workstation" class="docs-toc-link" data-toc-target="1-local-development-developer-workstation">1. Local Development (Developer Workstation)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-ci-cd-pipelines-e-g-github-actions" class="docs-toc-link" data-toc-target="2-ci-cd-pipelines-e-g-github-actions">2. CI/CD Pipelines (e.g., GitHub Actions)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-google-cloud-compute-environments" class="docs-toc-link" data-toc-target="3-google-cloud-compute-environments">3. Google Cloud Compute Environments</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-legacy-environments-json-keys" class="docs-toc-link" data-toc-target="4-legacy-environments-json-keys">4. Legacy Environments (JSON Keys)</a></li>
+    </ul>
+    </nav>
+</details>
       <div class="docs-prose">
         <h1 id="authentication-guide">Authentication Guide</h1>
 <p>When harvesting metadata from Google Cloud services such as BigQuery and Cloud Spanner, the <code>okf</code> CLI natively relies on <strong>Google Application Default Credentials (ADC)</strong>.</p>
@@ -215,12 +240,51 @@ okf harvest db --driver bigquery --conn my-gcp-project --dataset e_commerce</cod
   </button>
 </div>
       </div>
-      <div class="docs-page-footer">
-        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
-      </div>
+      <footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        <a href="/docs/guides/inspect/" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; Inspecting Bundles</span>
+    </a>
+        <a href="/docs/guides/marketplace-publishing/" class="docs-pagination-card docs-pagination-next" rel="next">
+        <span class="docs-pagination-label">Next</span>
+        <span class="docs-pagination-title">Marketplace Publishing &rarr;</span>
+    </a>
+    </nav>
+    <div class="docs-page-footer-meta"><a href="https://github.com/abcubed3/okf/blob/main/docs/authentication.md" target="_blank" rel="noopener noreferrer" class="docs-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a></div>
+</footer>
     
             </article>
+            <aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#bigquery" class="docs-toc-link active" data-toc-target="bigquery" aria-current="location">BigQuery</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#cloud-spanner" class="docs-toc-link" data-toc-target="cloud-spanner">Cloud Spanner</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#recommended-authentication-approaches" class="docs-toc-link" data-toc-target="recommended-authentication-approaches">Recommended Authentication Approaches</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-local-development-developer-workstation" class="docs-toc-link" data-toc-target="1-local-development-developer-workstation">1. Local Development (Developer Workstation)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-ci-cd-pipelines-e-g-github-actions" class="docs-toc-link" data-toc-target="2-ci-cd-pipelines-e-g-github-actions">2. CI/CD Pipelines (e.g., GitHub Actions)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-google-cloud-compute-environments" class="docs-toc-link" data-toc-target="3-google-cloud-compute-environments">3. Google Cloud Compute Environments</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-legacy-environments-json-keys" class="docs-toc-link" data-toc-target="4-legacy-environments-json-keys">4. Legacy Environments (JSON Keys)</a></li>
+    </ul>
+        </nav>
+        <hr class="docs-toc-divider">
+        <a href="https://github.com/abcubed3/okf/blob/main/docs/authentication.md" target="_blank" rel="noopener noreferrer" class="docs-toc-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>
+    </div>
+</aside>
         </div>
     </main>
 
