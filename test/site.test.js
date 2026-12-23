@@ -525,6 +525,8 @@ test('public/app.js and public/playground-worker.js stay byte-for-byte synced wi
             `public/${file} must match root ${file}`
         );
     }
+});
+
 test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
     const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
     assert.deepEqual(
@@ -547,4 +549,241 @@ test('app.js has no static external URL imports and loads Firebase dynamically i
         'initFirebaseAnalytics() must dynamically import firebase-analytics.js'
     );
 });
+
+test('build-docs.mjs generates public/index.md and all 29 docs Markdown mirrors', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+
+    const commands = JSON.parse(readFileSync(resolve(rootDir, 'content', 'cli-commands.json'), 'utf8'));
+    const expectedGuideSlugs = [
+        'harvesting',
+        'assembly',
+        'mcp',
+        'inspect',
+        'authentication',
+        'marketplace-publishing',
+        'mcp-apps-plan'
+    ];
+
+    const rootIndexMdPath = resolve(publicDir, 'index.md');
+    assert.ok(existsSync(rootIndexMdPath), 'public/index.md must exist');
+    const rootIndexMd = readFileSync(rootIndexMdPath, 'utf8');
+    assert.match(rootIndexMd, /^# OKF-go/m, 'public/index.md must start with # OKF-go heading');
+    assert.ok(rootIndexMd.includes('https://okfgo.dev/llms.txt'), 'public/index.md must link to llms.txt');
+    assert.ok(rootIndexMd.includes('curl -sSfL https://okfgo.dev/install.sh | sh'), 'public/index.md must include quickstart install command');
+
+    function collectMdFiles(dir) {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const fullPath = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                out.push(...collectMdFiles(fullPath));
+            } else if (entry.isFile() && entry.name.endsWith('.md')) {
+                out.push(fullPath);
+            }
+        }
+        return out;
+    }
+
+    const docsMdFiles = collectMdFiles(resolve(publicDir, 'docs'));
+    assert.equal(docsMdFiles.length, 29, `Expected 29 .md mirrors under public/docs/, found ${docsMdFiles.length}`);
+
+    assert.ok(existsSync(resolve(publicDir, 'docs', 'index.md')), 'public/docs/index.md must exist');
+    assert.ok(existsSync(resolve(publicDir, 'docs', 'cli', 'index.md')), 'public/docs/cli/index.md must exist');
+
+    for (const cmd of commands) {
+        const mdPath = resolve(publicDir, 'docs', 'cli', `${cmd.name}.md`);
+        assert.ok(existsSync(mdPath), `Missing CLI Markdown mirror: public/docs/cli/${cmd.name}.md`);
+        const content = readFileSync(mdPath, 'utf8');
+        assert.ok(content.includes(`# \`okf ${cmd.name}\``), `${mdPath} must include command heading`);
+        assert.ok(content.includes(cmd.usage), `${mdPath} must include command usage`);
+    }
+
+    for (const slug of expectedGuideSlugs) {
+        const mdPath = resolve(publicDir, 'docs', 'guides', `${slug}.md`);
+        assert.ok(existsSync(mdPath), `Missing guide Markdown mirror: public/docs/guides/${slug}.md`);
+        const content = readFileSync(mdPath, 'utf8');
+        assert.ok(content.trim().length > 100, `${mdPath} must contain non-empty Markdown content`);
+    }
+});
+
+test('public/llms.txt and public/llms-full.txt follow discovery requirements and size budget', () => {
+    const commands = JSON.parse(readFileSync(resolve(rootDir, 'content', 'cli-commands.json'), 'utf8'));
+    const llmsPath = resolve(publicDir, 'llms.txt');
+    const llmsFullPath = resolve(publicDir, 'llms-full.txt');
+
+    assert.ok(existsSync(llmsPath), 'public/llms.txt must exist');
+    assert.ok(existsSync(llmsFullPath), 'public/llms-full.txt must exist');
+
+    const llmsTxt = readFileSync(llmsPath, 'utf8');
+    assert.match(llmsTxt, /^# OKF-go\n/, 'llms.txt must start with H1 title');
+    assert.match(llmsTxt, /^> .+/m, 'llms.txt must include blockquote project summary');
+    assert.ok(llmsTxt.includes('curl -sSfL https://okfgo.dev/install.sh | sh'), 'llms.txt must include quickstart install command');
+    assert.ok(llmsTxt.includes('https://okfgo.dev/llms-full.txt'), 'llms.txt must link to /llms-full.txt');
+    assert.ok(llmsTxt.includes('https://okfgo.dev/index.md'), 'llms.txt must link to /index.md');
+    assert.ok(llmsTxt.includes('https://okfgo.dev/docs/index.md'), 'llms.txt must link to /docs/index.md');
+    assert.ok(llmsTxt.includes('https://okfgo.dev/docs/cli/index.md'), 'llms.txt must link to /docs/cli/index.md');
+
+    for (const cmd of commands) {
+        assert.ok(
+            llmsTxt.includes(`https://okfgo.dev/docs/cli/${cmd.name}.md`),
+            `llms.txt must link to /docs/cli/${cmd.name}.md`
+        );
+    }
+
+    const publicGuides = ['harvesting', 'assembly', 'mcp', 'inspect', 'authentication', 'marketplace-publishing'];
+    for (const slug of publicGuides) {
+        assert.ok(
+            llmsTxt.includes(`https://okfgo.dev/docs/guides/${slug}.md`),
+            `llms.txt must link to /docs/guides/${slug}.md`
+        );
+    }
+
+    const optionalIdx = llmsTxt.indexOf('## Optional');
+    const planIdx = llmsTxt.indexOf('https://okfgo.dev/docs/guides/mcp-apps-plan.md');
+    assert.ok(optionalIdx > 0, 'llms.txt must include an ## Optional section');
+    assert.ok(planIdx > optionalIdx, 'mcp-apps-plan.md must be placed under ## Optional in llms.txt');
+
+    const llmsFullTxt = readFileSync(llmsFullPath, 'utf8');
+    const llmsFullBytes = Buffer.byteLength(llmsFullTxt, 'utf8');
+    assert.ok(llmsFullBytes > 10 * 1024, 'llms-full.txt should contain substantial documentation');
+    assert.ok(llmsFullBytes < 150 * 1024, `llms-full.txt must stay under 150 KB (got ${llmsFullBytes} bytes)`);
+
+    for (const cmd of commands) {
+        assert.ok(llmsFullTxt.includes(`## \`okf ${cmd.name}\``), `llms-full.txt must include okf ${cmd.name}`);
+    }
+    for (const slug of publicGuides) {
+        assert.ok(
+            llmsFullTxt.includes(`https://okfgo.dev/docs/guides/${slug}.md`),
+            `llms-full.txt must include public guide ${slug}`
+        );
+    }
+    assert.ok(
+        !llmsFullTxt.includes('docs/guides/mcp-apps-plan.md'),
+        'llms-full.txt must exclude internal planning document mcp-apps-plan.md'
+    );
+});
+
+test('public/sitemap.xml and robots.txt expose all 30 canonical HTML URLs', () => {
+    const commands = JSON.parse(readFileSync(resolve(rootDir, 'content', 'cli-commands.json'), 'utf8'));
+    const robotsRoot = readFileSync(resolve(rootDir, 'robots.txt'), 'utf8');
+    const robotsPublic = readFileSync(resolve(publicDir, 'robots.txt'), 'utf8');
+    assert.equal(robotsPublic, robotsRoot, 'public/robots.txt must match root robots.txt');
+    assert.match(robotsRoot, /^Sitemap:\s*https:\/\/okfgo\.dev\/sitemap\.xml$/m, 'robots.txt must declare Sitemap URL');
+
+    const sitemapPath = resolve(publicDir, 'sitemap.xml');
+    assert.ok(existsSync(sitemapPath), 'public/sitemap.xml must exist');
+    const xml = readFileSync(sitemapPath, 'utf8');
+
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap.xml must start with XML declaration');
+    assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), 'sitemap.xml must use sitemaps.org schema');
+    assert.ok(xml.trim().endsWith('</urlset>'), 'sitemap.xml must close </urlset>');
+
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    assert.equal(locs.length, 30, `sitemap.xml must list 30 URLs, found ${locs.length}`);
+    assert.equal(new Set(locs).size, 30, 'sitemap.xml URLs must be unique');
+
+    const expectedLocs = [
+        'https://okfgo.dev/',
+        'https://okfgo.dev/docs/',
+        'https://okfgo.dev/docs/cli/',
+        ...commands.map((c) => `https://okfgo.dev/docs/cli/${c.name}/`),
+        'https://okfgo.dev/docs/guides/harvesting/',
+        'https://okfgo.dev/docs/guides/assembly/',
+        'https://okfgo.dev/docs/guides/mcp/',
+        'https://okfgo.dev/docs/guides/inspect/',
+        'https://okfgo.dev/docs/guides/authentication/',
+        'https://okfgo.dev/docs/guides/marketplace-publishing/',
+        'https://okfgo.dev/docs/guides/mcp-apps-plan/'
+    ];
+    for (const url of expectedLocs) {
+        assert.ok(locs.includes(url), `sitemap.xml must include ${url}`);
+    }
+});
+
+test('index.html and all 29 generated docs HTML pages emit canonical and alternate markdown <link> tags', async () => {
+    const { readdirSync } = await import('node:fs');
+    const { join, relative } = await import('node:path');
+
+    assert.match(
+        indexHtml,
+        /<link\s+rel="canonical"\s+href="https:\/\/okfgo\.dev\/"\s*>/,
+        'index.html must include canonical link for https://okfgo.dev/'
+    );
+    assert.match(
+        indexHtml,
+        /<link\s+rel="alternate"\s+type="text\/markdown"\s+title="OKF-go LLM index"\s+href="https:\/\/okfgo\.dev\/llms\.txt"\s*>/,
+        'index.html must include alternate text/markdown link to https://okfgo.dev/llms.txt'
+    );
+
+    function collectHtmlFiles(dir) {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const fullPath = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                out.push(...collectHtmlFiles(fullPath));
+            } else if (entry.isFile() && entry.name.endsWith('.html')) {
+                out.push(fullPath);
+            }
+        }
+        return out;
+    }
+
+    const docsHtmlFiles = collectHtmlFiles(resolve(publicDir, 'docs'));
+    assert.equal(docsHtmlFiles.length, 29, `Expected 29 HTML pages under public/docs/, found ${docsHtmlFiles.length}`);
+
+    for (const filePath of docsHtmlFiles) {
+        const html = readFileSync(filePath, 'utf8');
+        const rel = relative(publicDir, filePath).replace(/\\/g, '/');
+        const expectedCanonical = `https://okfgo.dev/${rel.replace(/index\.html$/, '')}`;
+        assert.ok(
+            html.includes(`<link rel="canonical" href="${expectedCanonical}">`),
+            `${rel} must emit canonical link ${expectedCanonical}`
+        );
+
+        const altMatch = html.match(/<link rel="alternate" type="text\/markdown" title="[^"]+" href="https:\/\/okfgo\.dev(\/docs\/[^"]+\.md)">/);
+        assert.ok(altMatch, `${rel} must emit alternate text/markdown link`);
+        const mdTargetPath = resolve(publicDir, altMatch[1].replace(/^\//, ''));
+        assert.ok(existsSync(mdTargetPath), `${rel} alternate markdown target ${altMatch[1]} must exist`);
+    }
+});
+
+test('firebase.json configures discovery headers and MIME types while preserving existing rules', () => {
+    const firebaseConfig = JSON.parse(readFileSync(resolve(rootDir, 'firebase.json'), 'utf8'));
+    const hosting = firebaseConfig.hosting;
+    assert.equal(hosting.public, 'public');
+    assert.equal(hosting.cleanUrls, true);
+
+    const headerMap = new Map(
+        hosting.headers.map((entry) => [
+            entry.source,
+            Object.fromEntries(entry.headers.map((h) => [h.key, h.value]))
+        ])
+    );
+
+    // Preserved rules
+    assert.equal(headerMap.get('/install.sh')?.['Content-Type'], 'text/plain; charset=utf-8');
+    assert.equal(headerMap.get('**/*.wasm')?.['Content-Type'], 'application/wasm');
+    assert.ok(headerMap.get('**/wasm_exec.js')?.['Cache-Control']);
+    assert.ok(
+        hosting.rewrites.some((r) => r.source === '/api/telemetry' && r.run?.serviceId === 'telemetry'),
+        'firebase.json must preserve /api/telemetry Cloud Run rewrite'
+    );
+
+    // Discovery headers on / and /docs/**
+    for (const source of ['/', '/docs/**']) {
+        const headers = headerMap.get(source);
+        assert.ok(headers, `firebase.json must configure headers for ${source}`);
+        assert.equal(headers['X-Llms-Txt'], 'https://okfgo.dev/llms.txt');
+        assert.ok(headers.Link.includes('<https://okfgo.dev/llms.txt>; rel="llms-txt"'));
+        assert.ok(headers.Link.includes('rel="alternate"; type="text/markdown"'));
+    }
+
+    // Content-Type rules for discovery files
+    assert.equal(headerMap.get('/llms.txt')?.['Content-Type'], 'text/plain; charset=utf-8');
+    assert.equal(headerMap.get('/llms-full.txt')?.['Content-Type'], 'text/plain; charset=utf-8');
+    assert.equal(headerMap.get('**/*.md')?.['Content-Type'], 'text/markdown; charset=utf-8');
+    assert.equal(headerMap.get('/sitemap.xml')?.['Content-Type'], 'application/xml; charset=utf-8');
+});
+
 
