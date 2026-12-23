@@ -612,6 +612,8 @@ test('public/app.js and public/playground-worker.js stay byte-for-byte synced wi
             `public/${file} must match root ${file}`
         );
     }
+});
+
 test('app.js has no static external URL imports and loads Firebase dynamically in initFirebaseAnalytics', () => {
     const staticExternalImports = appJs.match(/^\s*import\b(?!\s*\()[^;]*?["']https?:\/\/[^"']+["']/gm) || [];
     assert.deepEqual(
