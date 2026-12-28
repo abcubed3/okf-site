@@ -1,6 +1,6 @@
 # OKF-go
 
-> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, single-binary Go CLI for the Open Knowledge Format (OKF v0.3).
+> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, Go CLI for the Open Knowledge Format (OKF v0.3).
 
 - Website: https://okfgo.dev/
 - LLM Index: https://okfgo.dev/llms.txt
