@@ -722,6 +722,7 @@ jobs:
     }
 
     // 6. LIVE CONCEPT PARSER PLAYGROUND (WASM WORKER + HEURISTIC FALLBACK)
+    const playgroundSection = document.getElementById('playground');
     const playgroundTextarea = document.getElementById('playground-textarea');
     const parserStatus = document.getElementById('parser-status');
     const templateTabsContainer = document.getElementById('template-tabs');
@@ -939,6 +940,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
         debounceTimer: null,
         feedbackTimer: null,
     };
+    let playgroundObserver = null;
 
     function showActionFeedback(message, type = 'info', duration = 4000) {
         if (!actionFeedback) return;
@@ -1538,6 +1540,10 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
 
     function ensureWasmWorker() {
         if ((state.engineMode === 'fallback' && !state.wasmCanRetry) || state.worker || !playgroundTextarea) return;
+        if (playgroundObserver) {
+            playgroundObserver.disconnect();
+            playgroundObserver = null;
+        }
         if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
             fallbackToHeuristic('Web Worker or WebAssembly unavailable', { retryable: false });
             return;
@@ -1564,7 +1570,7 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
                     }
                     state.workerReady = true;
                     state.wasmCanRetry = false;
-                    setEngineStatus('wasm', 'WASM Engine · CLI Parity');
+                    setEngineStatus('wasm', 'WASM Engine');
                     scheduleParse(true);
                 } else if (msg.type === 'result') {
                     const timer = state.pendingTimers.get(msg.id);
@@ -1901,14 +1907,44 @@ Reconciles [Monthly Recurring Revenue (MRR)](/metrics/monthly_recurring_revenue_
             scheduleParse(false);
         });
 
+        function shouldAutoLoadWasmForHash() {
+            const hash = window.location.hash || '';
+            return hash === '#playground' || hash.startsWith('#playground=');
+        }
+
+        window.addEventListener('hashchange', () => {
+            const hash = window.location.hash || '';
+            if (hash.startsWith('#playground=')) {
+                restoreFromUrlHash().then((restored) => {
+                    if (restored) {
+                        scheduleParse(true);
+                    }
+                    ensureWasmWorker();
+                });
+            } else if (hash === '#playground') {
+                ensureWasmWorker();
+            }
+        });
+
         // Restore shared permalink if present, then run initial parse.
         restoreFromUrlHash().then((restoredFromHash) => {
             // Initial instant heuristic render so first paint has zero WASM blocking.
             runParseNow();
 
-            // Lazy-load WASM worker only on explicit user interaction or shared #playground= permalink restore.
-            if (restoredFromHash) {
+            // Auto-load WASM when visiting #playground, restoring a #playground= permalink, or scrolling near #playground.
+            if (restoredFromHash || shouldAutoLoadWasmForHash()) {
                 ensureWasmWorker();
+            } else if (playgroundSection && 'IntersectionObserver' in window) {
+                playgroundObserver = new IntersectionObserver((entries) => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        if (playgroundObserver) {
+                            playgroundObserver.disconnect();
+                            playgroundObserver = null;
+                        }
+                        ensureWasmWorker();
+                    }
+                }, { rootMargin: '250px 0px' });
+                playgroundObserver.observe(playgroundSection);
             }
         });
     }

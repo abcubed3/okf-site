@@ -467,14 +467,32 @@ test('app.js and style.css implement native dialog lifecycle, valid listbox opti
     assert.match(styleCss, /dialog\.mobile-drawer-dialog::backdrop/, 'style.css must style mobile drawer ::backdrop');
 });
 
-test('app.js loads WASM only on explicit interaction or shared #playground= permalink, not scroll or #playground hash', () => {
+test('app.js auto-loads WASM for #playground hash, #playground= permalink, hashchange, scroll, and interaction', () => {
     const restoreBlockMatch = appJs.match(/restoreFromUrlHash\(\)\.then\(\(restoredFromHash\)\s*=>\s*\{([\s\S]*?)\n\s*\}\);/);
     assert.ok(restoreBlockMatch, 'restoreFromUrlHash().then block should exist in app.js');
     const restoreBlock = restoreBlockMatch[1];
 
-    assert.ok(!restoreBlock.includes('IntersectionObserver'), 'restoreFromUrlHash block must not use IntersectionObserver to load WASM on scroll');
-    assert.ok(!restoreBlock.includes("window.location.hash === '#playground'"), 'restoreFromUrlHash block must not load WASM solely for #playground fragment');
-    assert.match(restoreBlock, /if\s*\(\s*restoredFromHash\s*\)\s*\{\s*ensureWasmWorker\(\);/, 'shared #playground= permalink restores must trigger ensureWasmWorker()');
+    assert.ok(appJs.includes("const playgroundSection = document.getElementById('playground');"), 'app.js must query #playground section for scroll observation');
+    assert.match(
+        appJs,
+        /function\s+shouldAutoLoadWasmForHash\s*\(\)\s*\{[\s\S]*?hash\s*===\s*'#playground'\s*\|\|\s*hash\.startsWith\('#playground='\)/,
+        'shouldAutoLoadWasmForHash must check both #playground and #playground='
+    );
+    assert.match(
+        restoreBlock,
+        /if\s*\(\s*restoredFromHash\s*\|\|\s*shouldAutoLoadWasmForHash\(\)\s*\)\s*\{\s*ensureWasmWorker\(\);/,
+        'restoreFromUrlHash block must call ensureWasmWorker() for restoredFromHash or shouldAutoLoadWasmForHash()'
+    );
+    assert.match(
+        restoreBlock,
+        /else\s+if\s*\(\s*playgroundSection\s*&&\s*'IntersectionObserver'\s+in\s+window\s*\)\s*\{[\s\S]*?new\s+IntersectionObserver\([\s\S]*?rootMargin:\s*'250px 0px'[\s\S]*?observe\(playgroundSection\)/,
+        'restoreFromUrlHash block must observe playgroundSection with IntersectionObserver (250px rootMargin)'
+    );
+    assert.match(
+        appJs,
+        /window\.addEventListener\('hashchange',\s*\(\)\s*=>\s*\{[\s\S]*?hash\.startsWith\('#playground='\)[\s\S]*?ensureWasmWorker\(\)[\s\S]*?hash\s*===\s*'#playground'[\s\S]*?ensureWasmWorker\(\)/,
+        'hashchange listener must trigger ensureWasmWorker() for #playground and #playground='
+    );
     assert.ok(appJs.includes("playgroundTextarea.addEventListener('focus', ensureWasmWorker)"), 'playground textarea focus must trigger ensureWasmWorker');
     assert.match(appJs, /playgroundTextarea\.addEventListener\('input',\s*\(\)\s*=>\s*\{\s*ensureWasmWorker\(\);/, 'playground textarea input must trigger ensureWasmWorker');
 });
