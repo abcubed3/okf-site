@@ -133,10 +133,28 @@ tasks:
           done
         fi
 
+  docs:build:
+    desc: Build static documentation pages and search index
+    cmds:
+      - node scripts/build-docs.mjs
+
+  site:test:
+    desc: Run offline Node regression tests
+    cmds:
+      - node --test
+
+  installer:test:
+    desc: Run offline tests for scripts/fetch-install.sh
+    cmds:
+      - bash ./scripts/test-fetch-install.sh
+
   check:
-    desc: Run all Go and frontend validation checks
+    desc: Run all Go, frontend, docs, Node, and installer validation checks
     cmds:
       - task: functions:vet
       - task: functions:test
       - task: functions:build
       - task: assets:check
+      - task: docs:build
+      - task: site:test
+      - task: installer:test

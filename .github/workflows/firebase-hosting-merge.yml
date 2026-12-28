@@ -39,8 +39,6 @@ jobs:
           mkdir -p public public/wasm
           cp -r index.html style.css app.js okf-parser.js playground-worker.js robots.txt *.png *.jpg *.jpeg *.svg *.ico *.webmanifest public/ 2>/dev/null || true
           cp -r wasm/* public/wasm/ 2>/dev/null || true
-      - name: Run regression tests
-        run: node --test
 
       - id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -77,9 +75,6 @@ jobs:
 
       - name: Build docs
         run: node scripts/build-docs.mjs
-
-      - name: Run regression tests
-        run: node --test
 
       - name: Fetch and verify commit-pinned install.sh
         env:

@@ -30,12 +30,6 @@ jobs:
       - name: Build docs
         run: node scripts/build-docs.mjs
 
-      - name: Run regression tests
-        run: node --test
-
-      - name: Test installer fetch script
-        run: bash ./scripts/test-fetch-install.sh
-
       - name: Fetch and verify commit-pinned install.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

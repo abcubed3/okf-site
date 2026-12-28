@@ -7,7 +7,7 @@ Instructions for developers and coding agents working in `abcubed3/okf-site`.
 - Root static site files (`index.html`, `style.css`, `app.js`, `okf-parser.js`, `playground-worker.js`, images, icons) are synced into `public/` for Firebase Hosting via `task sync`.
 - `functions/` contains the Go Cloud Run telemetry proxy (`module okfgo-telemetry`, rewritten from `/api/telemetry` in `firebase.json`).
 - `scripts/` contains site build and installer fetch scripts (`build-docs.mjs`, `fetch-install.sh`, `test-fetch-install.sh`).
-- `.github/workflows/ci.yml` is the reusable CI workflow that validates Go functions and frontend assets on pull requests, pushes to `main`, and prior to Cloud Run / Firebase Hosting deployments.
+- `.github/workflows/ci.yml` is the reusable CI workflow that validates Go functions, frontend assets, docs builds, Node regression tests, and installer tests on pull requests, pushes to `main`, and prior to Cloud Run / Firebase Hosting deployments.
 
 ## Validation Commands (Local & CI Parity)
 
@@ -25,6 +25,9 @@ task check
 | `task functions:test` | `cd functions && go test ./...` | `validate-functions` |
 | `task functions:build` | `cd functions && go build -o /dev/null ./...` | `validate-functions` |
 | `task assets:check` | `node --check app.js`, `node --check okf-parser.js`, `node --check playground-worker.js`, `node --check scripts/build-docs.mjs`, and strict byte-for-byte root/WASM-to-`public/` sync check | `validate-assets` |
+| `task docs:build` | `node scripts/build-docs.mjs` | `validate-assets` |
+| `task site:test` | `node --test` | `validate-assets` |
+| `task installer:test` | `bash ./scripts/test-fetch-install.sh` | `validate-assets` |
 
 If `task` (go-task) is not installed in your environment, run each underlying command above directly.
 
