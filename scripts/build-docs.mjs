@@ -191,7 +191,8 @@ function renderCodeBlock(code, lang, idPrefix, counter) {
 function parseMarkdown(md, idPrefix = 'doc') {
   const lines = md.replace(/\r\n/g, '\n').split('\n');
   const html = [];
-  const headings = [];
+  const toc = [];
+  const usedIds = new Set();
   const counter = { n: 1 };
   let i = 0;
 
@@ -224,10 +225,24 @@ function parseMarkdown(md, idPrefix = 'doc') {
     if (headingMatch) {
       const level = headingMatch[1].length;
       const rawText = headingMatch[2].trim();
-      const plainText = rawText.replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-      const id = slugify(plainText);
+      const plainText = rawText
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1$2')
+        .trim();
+      const baseId = slugify(plainText);
+      let id = baseId;
+      if (usedIds.has(id)) {
+        let suffix = 2;
+        while (usedIds.has(`${baseId}-${suffix}`)) {
+          suffix++;
+        }
+        id = `${baseId}-${suffix}`;
+      }
+      usedIds.add(id);
       if (level >= 2 && level <= 3) {
-        headings.push(plainText);
+        toc.push({ level, id, text: plainText });
       }
       html.push(`<h${level} id="${escapeHtml(id)}">${renderInlineMarkdown(rawText)}</h${level}>`);
       i++;
@@ -321,7 +336,78 @@ function parseMarkdown(md, idPrefix = 'doc') {
     html.push(`<p>${renderInlineMarkdown(paraLines.join(' '))}</p>`);
   }
 
-  return { html: html.join('\n'), headings };
+  return { html: html.join('\n'), headings: toc.map((h) => h.text), toc };
+}
+
+function escapeMdTableCell(str) {
+  return String(str || '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function serializeCommandMarkdown(cmd) {
+  const lines = [];
+  lines.push(`# okf ${cmd.name}`);
+  lines.push('');
+  if (cmd.summary) {
+    lines.push(`> ${cmd.summary}`);
+    lines.push('');
+  }
+  if (cmd.description) {
+    lines.push(cmd.description);
+    lines.push('');
+  }
+  if (cmd.aliases && cmd.aliases.length) {
+    lines.push(`**Aliases:** ${cmd.aliases.map((a) => `\`okf ${a}\``).join(', ')}`);
+    lines.push('');
+  }
+
+  lines.push('## Usage');
+  lines.push('');
+  lines.push('```bash');
+  lines.push(cmd.usage);
+  lines.push('```');
+  lines.push('');
+
+  if (cmd.subcommands && cmd.subcommands.length) {
+    lines.push('## Subcommands');
+    lines.push('');
+    lines.push('| Subcommand | Description |');
+    lines.push('| --- | --- |');
+    for (const sc of cmd.subcommands) {
+      lines.push(`| \`okf ${escapeMdTableCell(cmd.name)} ${escapeMdTableCell(sc.name)}\` | ${escapeMdTableCell(sc.description)} |`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Flags');
+  lines.push('');
+  if (cmd.flags && cmd.flags.length) {
+    lines.push('| Flag | Shorthand | Default | Description |');
+    lines.push('| --- | --- | --- | --- |');
+    for (const f of cmd.flags) {
+      const flagName = `\`${escapeMdTableCell(f.name)}\``;
+      const shorthand = f.shorthand ? `\`${escapeMdTableCell(f.shorthand)}\`` : '—';
+      const defVal = f.default !== '' ? `\`${escapeMdTableCell(f.default)}\`` : '—';
+      lines.push(`| ${flagName} | ${shorthand} | ${defVal} | ${escapeMdTableCell(f.description)} |`);
+    }
+  } else {
+    lines.push('This command takes no command-specific flags. Pass `--help` for usage details.');
+  }
+  lines.push('');
+
+  if (cmd.examples && cmd.examples.length) {
+    lines.push('## Examples');
+    lines.push('');
+    for (const ex of cmd.examples) {
+      lines.push(`### ${ex.label}`);
+      lines.push('');
+      lines.push('```bash');
+      lines.push(ex.command);
+      lines.push('```');
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n');
 }
 
 function renderSharedHeader({ activeNav = 'docs' } = {}) {
@@ -512,7 +598,97 @@ function renderSidebar(commands, activePath) {
 </aside>`;
 }
 
-function renderPage({ title, description, activeNav, activePath, commands, mainHtml }) {
+function renderTocList(toc) {
+  return `<ul class="docs-toc-list">
+${toc
+  .map(
+    (item, idx) =>
+      `        <li class="docs-toc-item docs-toc-level-${item.level}"><a href="#${escapeHtml(item.id)}" class="docs-toc-link${idx === 0 ? ' active' : ''}" data-toc-target="${escapeHtml(item.id)}"${idx === 0 ? ' aria-current="location"' : ''}>${escapeHtml(item.text)}</a></li>`
+  )
+  .join('\n')}
+    </ul>`;
+}
+
+function renderEditOnGitHubLink(editUrl, className = 'docs-edit-link') {
+  if (!editUrl) return '';
+  return `<a href="${escapeHtml(editUrl)}" target="_blank" rel="noopener noreferrer" class="${className}">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>`;
+}
+
+function renderDesktopToc(toc, editUrl) {
+  if (!toc || !toc.length) return '';
+  return `<aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            ${renderTocList(toc)}
+        </nav>
+        ${editUrl ? `<hr class="docs-toc-divider">\n        ${renderEditOnGitHubLink(editUrl, 'docs-toc-edit-link')}` : ''}
+    </div>
+</aside>`;
+}
+
+function renderMobileToc(toc) {
+  if (!toc || !toc.length) return '';
+  return `<details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        ${renderTocList(toc)}
+    </nav>
+</details>`;
+}
+
+function renderPageHeaderBar(breadcrumbHtml, markdownUrl) {
+  return `<div class="docs-page-header-bar">
+    ${breadcrumbHtml}
+    ${
+      markdownUrl
+        ? `<button class="btn-copy-markdown" type="button" data-markdown-url="${escapeHtml(markdownUrl)}" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>`
+        : ''
+    }
+</div>`;
+}
+
+function renderDocsPageFooter({ prev, next, editUrl }) {
+  const prevCard = prev
+    ? `<a href="${escapeHtml(prev.href)}" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; ${escapeHtml(prev.title)}</span>
+    </a>`
+    : '<div class="docs-pagination-spacer" aria-hidden="true"></div>';
+
+  const nextCard = next
+    ? `<a href="${escapeHtml(next.href)}" class="docs-pagination-card docs-pagination-next" rel="next">
+        <span class="docs-pagination-label">Next</span>
+        <span class="docs-pagination-title">${escapeHtml(next.title)} &rarr;</span>
+    </a>`
+    : '<div class="docs-pagination-spacer" aria-hidden="true"></div>';
+
+  return `<footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        ${prevCard}
+        ${nextCard}
+    </nav>
+    ${editUrl ? `<div class="docs-page-footer-meta">${renderEditOnGitHubLink(editUrl)}</div>` : ''}
+</footer>`;
+}
+
+function renderPage({ title, description, activeNav, activePath, commands, mainHtml, toc = [], editUrl = '' }) {
+  const hasToc = Array.isArray(toc) && toc.length > 0;
+  const layoutClass = hasToc ? 'docs-layout docs-layout--with-toc' : 'docs-layout';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -548,11 +724,12 @@ function renderPage({ title, description, activeNav, activePath, commands, mainH
 ${renderSharedHeader({ activeNav })}
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="${layoutClass}">
             ${renderSidebar(commands, activePath)}
             <article class="docs-content">
                 ${mainHtml}
             </article>
+            ${hasToc ? renderDesktopToc(toc, editUrl) : ''}
         </div>
     </main>
 
@@ -719,7 +896,19 @@ function buildDocs() {
   });
 
   // 3. Build /docs/cli/<command>/ pages for all 20 subcommands
-  for (const cmd of commands) {
+  const cliEditUrl = 'https://github.com/abcubed3/okf-site/blob/main/content/cli-commands.json';
+  for (let cmdIdx = 0; cmdIdx < commands.length; cmdIdx++) {
+    const cmd = commands[cmdIdx];
+    const prevCmd = cmdIdx > 0 ? commands[cmdIdx - 1] : null;
+    const nextCmd = cmdIdx < commands.length - 1 ? commands[cmdIdx + 1] : null;
+    const cmdToc = [
+      { level: 2, id: 'usage', text: 'Usage' },
+      ...(cmd.subcommands && cmd.subcommands.length ? [{ level: 2, id: 'subcommands', text: 'Subcommands' }] : []),
+      { level: 2, id: 'flags', text: 'Flags' },
+      { level: 2, id: 'examples', text: 'Examples' }
+    ];
+    const cmdMarkdownUrl = `/docs/cli/${cmd.name}/index.md`;
+
     const subcommandsHtml =
       cmd.subcommands && cmd.subcommands.length
         ? `<section class="docs-section">
@@ -792,13 +981,16 @@ function buildDocs() {
       })
       .join('\n');
 
-    const cmdMainHtml = `
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+    const cmdBreadcrumbHtml = `<nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <a href="/docs/cli/">CLI</a> <span aria-hidden="true">/</span>
         <span>${escapeHtml(cmd.name)}</span>
-      </nav>
+      </nav>`;
+
+    const cmdMainHtml = `
+      ${renderPageHeaderBar(cmdBreadcrumbHtml, cmdMarkdownUrl)}
+      ${renderMobileToc(cmdToc)}
 
       <div class="docs-hero">
         <div class="docs-hero-meta">
@@ -828,10 +1020,11 @@ function buildDocs() {
         ${examplesHtml}
       </section>
 
-      <div class="docs-page-footer">
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">&larr; All CLI Commands</a>
-        <a href="/docs/" class="btn btn-secondary btn-sm">Docs Home</a>
-      </div>
+      ${renderDocsPageFooter({
+        prev: prevCmd ? { href: `/docs/cli/${prevCmd.name}/`, title: `okf ${prevCmd.name}` } : null,
+        next: nextCmd ? { href: `/docs/cli/${nextCmd.name}/`, title: `okf ${nextCmd.name}` } : null,
+        editUrl: cliEditUrl
+      })}
     `;
 
     writeFileEnsureDir(
@@ -842,8 +1035,15 @@ function buildDocs() {
         activeNav: 'cli',
         activePath: `/docs/cli/${cmd.name}/`,
         commands,
-        mainHtml: cmdMainHtml
+        mainHtml: cmdMainHtml,
+        toc: cmdToc,
+        editUrl: cliEditUrl
       })
+    );
+
+    writeFileEnsureDir(
+      path.join(DOCS_OUT_DIR, 'cli', cmd.name, 'index.md'),
+      serializeCommandMarkdown(cmd)
     );
 
     searchIndex.push({
@@ -862,28 +1062,41 @@ function buildDocs() {
   }
 
   // 4. Build /docs/guides/<slug>/ pages from synced Markdown guides
-  for (const guide of GUIDES_META) {
+  for (let guideIdx = 0; guideIdx < GUIDES_META.length; guideIdx++) {
+    const guide = GUIDES_META[guideIdx];
+    const prevGuide = guideIdx > 0 ? GUIDES_META[guideIdx - 1] : null;
+    const nextGuide = guideIdx < GUIDES_META.length - 1 ? GUIDES_META[guideIdx + 1] : null;
     const mdPath = path.join(GUIDES_SRC_DIR, guide.file);
     if (!fs.existsSync(mdPath)) {
       console.warn(`Warning: Guide source missing: ${mdPath}`);
       continue;
     }
     const rawMd = fs.readFileSync(mdPath, 'utf8');
-    const { html, headings } = parseMarkdown(rawMd, `guide-${guide.slug}`);
+    const { html, headings, toc } = parseMarkdown(rawMd, `guide-${guide.slug}`);
+    const guideEditUrl = `https://github.com/abcubed3/okf/blob/main/docs/${guide.file}`;
+    const guideMarkdownUrl = `/docs/guides/${guide.slug}/index.md`;
 
-    const guideMainHtml = `
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+    const guideBreadcrumbHtml = `<nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <span>${escapeHtml(guide.title)}</span>
-      </nav>
+      </nav>`;
+
+    const guideMainHtml = `
+      ${renderPageHeaderBar(guideBreadcrumbHtml, guideMarkdownUrl)}
+      ${renderMobileToc(toc)}
       <div class="docs-prose">
         ${html}
       </div>
-      <div class="docs-page-footer">
-        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
-      </div>
+      ${renderDocsPageFooter({
+        prev: prevGuide
+          ? { href: `/docs/guides/${prevGuide.slug}/`, title: prevGuide.title.replace(/ Guide$/, '') }
+          : null,
+        next: nextGuide
+          ? { href: `/docs/guides/${nextGuide.slug}/`, title: nextGuide.title.replace(/ Guide$/, '') }
+          : null,
+        editUrl: guideEditUrl
+      })}
     `;
 
     writeFileEnsureDir(
@@ -894,8 +1107,15 @@ function buildDocs() {
         activeNav: 'docs',
         activePath: `/docs/guides/${guide.slug}/`,
         commands,
-        mainHtml: guideMainHtml
+        mainHtml: guideMainHtml,
+        toc,
+        editUrl: guideEditUrl
       })
+    );
+
+    writeFileEnsureDir(
+      path.join(DOCS_OUT_DIR, 'guides', guide.slug, 'index.md'),
+      rawMd
     );
 
     searchIndex.push({

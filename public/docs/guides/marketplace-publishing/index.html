@@ -94,7 +94,7 @@
     </header>
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="docs-layout docs-layout--with-toc">
             <aside class="docs-sidebar" aria-label="Documentation Navigation">
     <div class="docs-sidebar-section">
         <div class="docs-sidebar-heading">Getting Started</div>
@@ -143,11 +143,41 @@
 </aside>
             <article class="docs-content">
                 
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <div class="docs-page-header-bar">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <span>Marketplace Publishing Guide</span>
       </nav>
+    <button class="btn-copy-markdown" type="button" data-markdown-url="/docs/guides/marketplace-publishing/index.md" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>
+</div>
+      <details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#1-github-marketplace-publishing-guide" class="docs-toc-link active" data-toc-target="1-github-marketplace-publishing-guide" aria-current="location">🐙 1. GitHub Marketplace Publishing Guide</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#prerequisites" class="docs-toc-link" data-toc-target="prerequisites">Prerequisites</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-1-draft-a-new-release-on-github" class="docs-toc-link" data-toc-target="step-1-draft-a-new-release-on-github">Step 1: Draft a New Release on GitHub</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-2-enable-github-marketplace-checkbox" class="docs-toc-link" data-toc-target="step-2-enable-github-marketplace-checkbox">Step 2: Enable GitHub Marketplace Checkbox</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-3-publish-release" class="docs-toc-link" data-toc-target="step-3-publish-release">Step 3: Publish Release</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-4-maintain-major-version-floating-tags-v1" class="docs-toc-link" data-toc-target="step-4-maintain-major-version-floating-tags-v1">Step 4: Maintain Major Version Floating Tags (v1)</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#2-gitlab-ci-cd-catalog-publishing-guide" class="docs-toc-link" data-toc-target="2-gitlab-ci-cd-catalog-publishing-guide">🦊 2. GitLab CI/CD Catalog Publishing Guide</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#component-structure-overview" class="docs-toc-link" data-toc-target="component-structure-overview">Component Structure Overview</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-1-enable-ci-cd-catalog-setting-in-gitlab" class="docs-toc-link" data-toc-target="step-1-enable-ci-cd-catalog-setting-in-gitlab">Step 1: Enable CI/CD Catalog Setting in GitLab</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-2-tag-a-semantic-version-release" class="docs-toc-link" data-toc-target="step-2-tag-a-semantic-version-release">Step 2: Tag a Semantic Version Release</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-3-verify-in-gitlab-ci-cd-catalog" class="docs-toc-link" data-toc-target="step-3-verify-in-gitlab-ci-cd-catalog">Step 3: Verify in GitLab CI/CD Catalog</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#summary-of-user-usage" class="docs-toc-link" data-toc-target="summary-of-user-usage">💡 Summary of User Usage</a></li>
+    </ul>
+    </nav>
+</details>
       <div class="docs-prose">
         <h1 id="publishing-okf-lint-to-github-marketplace-gitlab-ci-cd-catalog">Publishing OKF Lint to GitHub Marketplace &amp; GitLab CI/CD Catalog</h1>
 <p>This guide provides step-by-step instructions for publishing and releasing the <strong><code>okf lint</code></strong> GitHub Action and GitLab CI Component to the <strong>GitHub Marketplace</strong> and <strong>GitLab CI/CD Catalog</strong>.</p>
@@ -222,12 +252,56 @@ git push origin v1.0.0</code></pre>
 <h2 id="summary-of-user-usage">💡 Summary of User Usage</h2>
 <div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Marketplace / Platform</th><th>Inclusion Snippet</th></tr></thead><tbody><tr><td><strong>GitHub Actions</strong></td><td><code>uses: abcubed3/okf@v1</code></td></tr><tr><td><strong>GitLab CI/CD Catalog</strong></td><td><code>- component: gitlab.com/abcubed3/okf/lint@v1.0.0</code></td></tr></tbody></table></div>
       </div>
-      <div class="docs-page-footer">
-        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
-      </div>
+      <footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        <a href="/docs/guides/authentication/" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; Authentication</span>
+    </a>
+        <a href="/docs/guides/mcp-apps-plan/" class="docs-pagination-card docs-pagination-next" rel="next">
+        <span class="docs-pagination-label">Next</span>
+        <span class="docs-pagination-title">MCP Apps Interactive UI Plan &rarr;</span>
+    </a>
+    </nav>
+    <div class="docs-page-footer-meta"><a href="https://github.com/abcubed3/okf/blob/main/docs/MARKETPLACE_PUBLISHING.md" target="_blank" rel="noopener noreferrer" class="docs-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a></div>
+</footer>
     
             </article>
+            <aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#1-github-marketplace-publishing-guide" class="docs-toc-link active" data-toc-target="1-github-marketplace-publishing-guide" aria-current="location">🐙 1. GitHub Marketplace Publishing Guide</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#prerequisites" class="docs-toc-link" data-toc-target="prerequisites">Prerequisites</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-1-draft-a-new-release-on-github" class="docs-toc-link" data-toc-target="step-1-draft-a-new-release-on-github">Step 1: Draft a New Release on GitHub</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-2-enable-github-marketplace-checkbox" class="docs-toc-link" data-toc-target="step-2-enable-github-marketplace-checkbox">Step 2: Enable GitHub Marketplace Checkbox</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-3-publish-release" class="docs-toc-link" data-toc-target="step-3-publish-release">Step 3: Publish Release</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-4-maintain-major-version-floating-tags-v1" class="docs-toc-link" data-toc-target="step-4-maintain-major-version-floating-tags-v1">Step 4: Maintain Major Version Floating Tags (v1)</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#2-gitlab-ci-cd-catalog-publishing-guide" class="docs-toc-link" data-toc-target="2-gitlab-ci-cd-catalog-publishing-guide">🦊 2. GitLab CI/CD Catalog Publishing Guide</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#component-structure-overview" class="docs-toc-link" data-toc-target="component-structure-overview">Component Structure Overview</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-1-enable-ci-cd-catalog-setting-in-gitlab" class="docs-toc-link" data-toc-target="step-1-enable-ci-cd-catalog-setting-in-gitlab">Step 1: Enable CI/CD Catalog Setting in GitLab</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-2-tag-a-semantic-version-release" class="docs-toc-link" data-toc-target="step-2-tag-a-semantic-version-release">Step 2: Tag a Semantic Version Release</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#step-3-verify-in-gitlab-ci-cd-catalog" class="docs-toc-link" data-toc-target="step-3-verify-in-gitlab-ci-cd-catalog">Step 3: Verify in GitLab CI/CD Catalog</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#summary-of-user-usage" class="docs-toc-link" data-toc-target="summary-of-user-usage">💡 Summary of User Usage</a></li>
+    </ul>
+        </nav>
+        <hr class="docs-toc-divider">
+        <a href="https://github.com/abcubed3/okf/blob/main/docs/MARKETPLACE_PUBLISHING.md" target="_blank" rel="noopener noreferrer" class="docs-toc-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>
+    </div>
+</aside>
         </div>
     </main>
 

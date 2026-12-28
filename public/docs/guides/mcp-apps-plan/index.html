@@ -94,7 +94,7 @@
     </header>
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="docs-layout docs-layout--with-toc">
             <aside class="docs-sidebar" aria-label="Documentation Navigation">
     <div class="docs-sidebar-section">
         <div class="docs-sidebar-heading">Getting Started</div>
@@ -143,11 +143,65 @@
 </aside>
             <article class="docs-content">
                 
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <div class="docs-page-header-bar">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <span>MCP Apps Interactive UI Plan</span>
       </nav>
+    <button class="btn-copy-markdown" type="button" data-markdown-url="/docs/guides/mcp-apps-plan/index.md" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>
+</div>
+      <details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#1-specification-grounding-scope" class="docs-toc-link active" data-toc-target="1-specification-grounding-scope" aria-current="location">1. Specification Grounding &amp; Scope</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-1-spec-provenance-workspace-reality" class="docs-toc-link" data-toc-target="1-1-spec-provenance-workspace-reality">1.1 Spec Provenance (Workspace Reality)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-2-in-scope-read-only-v1-vs-deferred-work" class="docs-toc-link" data-toc-target="1-2-in-scope-read-only-v1-vs-deferred-work">1.2 In-Scope (Read-Only v1) vs. Deferred Work</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#2-protocol-architecture-overview" class="docs-toc-link" data-toc-target="2-protocol-architecture-overview">2. Protocol &amp; Architecture Overview</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-1-sdk-readiness-capability-negotiation-go-sdk-v1-8-0" class="docs-toc-link" data-toc-target="2-1-sdk-readiness-capability-negotiation-go-sdk-v1-8-0">2.1 SDK Readiness &amp; Capability Negotiation (go-sdk v1.8.0)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-2-ui-resources-tool-meta-ui-and-host-view-bridge" class="docs-toc-link" data-toc-target="2-2-ui-resources-tool-meta-ui-and-host-view-bridge">2.2 ui:// Resources, Tool _meta.ui, and Host-View Bridge</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-3-graceful-fallback-for-text-only-mcp-hosts" class="docs-toc-link" data-toc-target="2-3-graceful-fallback-for-text-only-mcp-hosts">2.3 Graceful Fallback for Text-Only MCP Hosts</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-4-transport-parity-fsnotify-live-reload" class="docs-toc-link" data-toc-target="2-4-transport-parity-fsnotify-live-reload">2.4 Transport Parity &amp; fsnotify Live Reload</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#3-concrete-user-workflows-mapped-to-existing-okf-capabilities" class="docs-toc-link" data-toc-target="3-concrete-user-workflows-mapped-to-existing-okf-capabilities">3. Concrete User Workflows Mapped to Existing okf Capabilities</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-1-workflow-1-knowledge-graph-explorer-concept-inspector-ui-okf-explorer" class="docs-toc-link" data-toc-target="3-1-workflow-1-knowledge-graph-explorer-concept-inspector-ui-okf-explorer">3.1 Workflow 1: Knowledge Graph Explorer &amp; Concept Inspector (ui://okf/explorer)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-2-workflow-2-context-assembly-playground-token-budget-simulator-ui-okf-assembler" class="docs-toc-link" data-toc-target="3-2-workflow-2-context-assembly-playground-token-budget-simulator-ui-okf-assembler">3.2 Workflow 2: Context Assembly Playground &amp; Token Budget Simulator (ui://okf/assembler)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-3-workflow-3-grounded-q-a-attested-computation-inspector-ui-okf-qa" class="docs-toc-link" data-toc-target="3-3-workflow-3-grounded-q-a-attested-computation-inspector-ui-okf-qa">3.3 Workflow 3: Grounded Q&amp;A &amp; Attested Computation Inspector (ui://okf/qa)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-4-workflow-4-agent-skill-workbench-ui-okf-skill" class="docs-toc-link" data-toc-target="3-4-workflow-4-agent-skill-workbench-ui-okf-skill">3.4 Workflow 4: Agent Skill Workbench (ui://okf/skill)</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#4-mcp-server-data-contract-changes-pkg-server-mcp" class="docs-toc-link" data-toc-target="4-mcp-server-data-contract-changes-pkg-server-mcp">4. MCP Server &amp; Data Contract Changes (pkg/server/mcp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-1-server-initialization-file-layout" class="docs-toc-link" data-toc-target="4-1-server-initialization-file-layout">4.1 Server Initialization &amp; File Layout</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-2-existing-tools-proposed-ui-resource-mapping" class="docs-toc-link" data-toc-target="4-2-existing-tools-proposed-ui-resource-mapping">4.2 Existing Tools &amp; Proposed ui:// Resource Mapping</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-3-optional-proposed-extensions-strictly-separated-from-existing-6-tools" class="docs-toc-link" data-toc-target="4-3-optional-proposed-extensions-strictly-separated-from-existing-6-tools">4.3 Optional Proposed Extensions (Strictly Separated from Existing 6 Tools)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-4-conceptsummary-getconceptresult-compatibility" class="docs-toc-link" data-toc-target="4-4-conceptsummary-getconceptresult-compatibility">4.4 ConceptSummary &amp; GetConceptResult Compatibility</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#5-frontend-bundle-asset-strategy" class="docs-toc-link" data-toc-target="5-frontend-bundle-asset-strategy">5. Frontend Bundle &amp; Asset Strategy</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#5-1-reusing-pkg-generator-template-go-without-its-iframe-blockers" class="docs-toc-link" data-toc-target="5-1-reusing-pkg-generator-template-go-without-its-iframe-blockers">5.1 Reusing pkg/generator/template.go Without Its Iframe Blockers</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#5-2-embedding-build-pipeline-compatibility" class="docs-toc-link" data-toc-target="5-2-embedding-build-pipeline-compatibility">5.2 Embedding &amp; Build Pipeline Compatibility</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#6-security-csp-invariants" class="docs-toc-link" data-toc-target="6-security-csp-invariants">6. Security, CSP &amp; Invariants</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-1-deny-by-default-sandbox-csp-meta-ui-csp" class="docs-toc-link" data-toc-target="6-1-deny-by-default-sandbox-csp-meta-ui-csp">6.1 Deny-by-Default Sandbox CSP (_meta.ui.csp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-2-xss-sanitization-safe-link-handling" class="docs-toc-link" data-toc-target="6-2-xss-sanitization-safe-link-handling">6.2 XSS, Sanitization &amp; Safe Link Handling</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-3-read-only-transport-invariants" class="docs-toc-link" data-toc-target="6-3-read-only-transport-invariants">6.3 Read-Only &amp; Transport Invariants</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#7-phased-execution-plan-task-breakdown" class="docs-toc-link" data-toc-target="7-phased-execution-plan-task-breakdown">7. Phased Execution Plan &amp; Task Breakdown</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#dependency-order" class="docs-toc-link" data-toc-target="dependency-order">Dependency Order</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-1-mcp-apps-capability-negotiation-ui-resource-plumbing" class="docs-toc-link" data-toc-target="phase-1-mcp-apps-capability-negotiation-ui-resource-plumbing">Phase 1: MCP Apps Capability Negotiation &amp; ui:// Resource Plumbing</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-2-self-contained-embedded-ui-shell-postmessage-json-rpc-bridge" class="docs-toc-link" data-toc-target="phase-2-self-contained-embedded-ui-shell-postmessage-json-rpc-bridge">Phase 2: Self-Contained Embedded UI Shell &amp; postMessage JSON-RPC Bridge</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-3-workflow-1-explorer-workflow-2-context-assembly-playground" class="docs-toc-link" data-toc-target="phase-3-workflow-1-explorer-workflow-2-context-assembly-playground">Phase 3: Workflow 1 (Explorer) &amp; Workflow 2 (Context Assembly Playground)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-4-workflow-3-grounded-q-a-attestations-workflow-4-skill-workbench" class="docs-toc-link" data-toc-target="phase-4-workflow-3-grounded-q-a-attestations-workflow-4-skill-workbench">Phase 4: Workflow 3 (Grounded Q&amp;A &amp; Attestations) &amp; Workflow 4 (Skill Workbench)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-5-optional-app-only-validation-tool-documentation-sync" class="docs-toc-link" data-toc-target="phase-5-optional-app-only-validation-tool-documentation-sync">Phase 5: Optional App-Only Validation Tool &amp; Documentation Sync</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#8-testing-verification-plan" class="docs-toc-link" data-toc-target="8-testing-verification-plan">8. Testing &amp; Verification Plan</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-1-automated-go-tests-pkg-server-mcp" class="docs-toc-link" data-toc-target="8-1-automated-go-tests-pkg-server-mcp">8.1 Automated Go Tests (pkg/server/mcp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-2-verification-commands" class="docs-toc-link" data-toc-target="8-2-verification-commands">8.2 Verification Commands</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-3-manual-end-to-end-mcp-host-smoke-checklist" class="docs-toc-link" data-toc-target="8-3-manual-end-to-end-mcp-host-smoke-checklist">8.3 Manual End-to-End MCP Host Smoke Checklist</a></li>
+    </ul>
+    </nav>
+</details>
       <div class="docs-prose">
         <h1 id="mcp-apps-interactive-ui-extension-implementation-plan">MCP Apps Interactive UI Extension — Implementation Plan</h1>
 <p>This document specifies and plans an <strong>MCP Apps (<code>io.modelcontextprotocol/ui</code>) interactive UI extension</strong> for the <code>okf</code> MCP server (<code>pkg/server/mcp</code>), enabling compatible MCP hosts to render interactive knowledge-graph, context-assembly, grounded Q&amp;A, and agent-skill workflows directly alongside <code>okf</code>&#39;s existing read-only MCP tools while preserving full backward compatibility for text-only MCP clients.</p>
@@ -381,12 +435,77 @@ CGO_ENABLED=0 go build ./cmd/okf</code></pre>
 <h3 id="8-3-manual-end-to-end-mcp-host-smoke-checklist">8.3 Manual End-to-End MCP Host Smoke Checklist</h3>
 <ol><li><strong>Stdio Host</strong>: Configure an MCP Apps-capable host (e.g., VS Code / Claude Desktop / Cursor) with <code>okf mcp --transport stdio --bundle ./testdata/bundles/v0_3-example</code>; call <code>list_concepts</code>, <code>assemble_context</code>, <code>ask_knowledge_base</code>, and <code>export_agent_skill</code>, confirming interactive iframe rendering, dark/light theme sync, node navigation, and <code>ui/update-model-context</code>.</li><li><strong>HTTP Transport</strong>: Start <code>okf mcp --transport http --port 8080 --bundle ./testdata/bundles/v0_3-example</code>, verify localhost CORS and Bearer token enforcement, and confirm <code>ui://</code> rendering works with zero browser console CSP errors.</li><li><strong>Remote Bridge</strong>: Verify <code>RunRemoteBridge</code> (<code>pkg/server/mcp/remote_bridge.go</code>) relays <code>resources/read</code> (<code>ui://okf/*</code>) and <code>tools/call</code> cleanly against a local/mock <code>/mcp/http</code> Streamable HTTP test server within the <code>bridgeMaxMessageBytes</code> (<code>10 MB</code>) frame limit in v1 (deferring live OKF Hub <code>okf mcp --remote &lt;org&gt;/&lt;bundle&gt;</code> end-to-end smoke testing until Hub MCP parity).</li><li><strong>Text-Only Client Fallback</strong>: Connect a non-UI MCP client (e.g., <code>mcp</code> CLI or text-only agent) and verify every tool response remains clean, complete Markdown/XML/JSON without HTML leakage.</li></ol>
       </div>
-      <div class="docs-page-footer">
-        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
-      </div>
+      <footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        <a href="/docs/guides/marketplace-publishing/" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; Marketplace Publishing</span>
+    </a>
+        <div class="docs-pagination-spacer" aria-hidden="true"></div>
+    </nav>
+    <div class="docs-page-footer-meta"><a href="https://github.com/abcubed3/okf/blob/main/docs/mcp-apps-plan.md" target="_blank" rel="noopener noreferrer" class="docs-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a></div>
+</footer>
     
             </article>
+            <aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#1-specification-grounding-scope" class="docs-toc-link active" data-toc-target="1-specification-grounding-scope" aria-current="location">1. Specification Grounding &amp; Scope</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-1-spec-provenance-workspace-reality" class="docs-toc-link" data-toc-target="1-1-spec-provenance-workspace-reality">1.1 Spec Provenance (Workspace Reality)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#1-2-in-scope-read-only-v1-vs-deferred-work" class="docs-toc-link" data-toc-target="1-2-in-scope-read-only-v1-vs-deferred-work">1.2 In-Scope (Read-Only v1) vs. Deferred Work</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#2-protocol-architecture-overview" class="docs-toc-link" data-toc-target="2-protocol-architecture-overview">2. Protocol &amp; Architecture Overview</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-1-sdk-readiness-capability-negotiation-go-sdk-v1-8-0" class="docs-toc-link" data-toc-target="2-1-sdk-readiness-capability-negotiation-go-sdk-v1-8-0">2.1 SDK Readiness &amp; Capability Negotiation (go-sdk v1.8.0)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-2-ui-resources-tool-meta-ui-and-host-view-bridge" class="docs-toc-link" data-toc-target="2-2-ui-resources-tool-meta-ui-and-host-view-bridge">2.2 ui:// Resources, Tool _meta.ui, and Host-View Bridge</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-3-graceful-fallback-for-text-only-mcp-hosts" class="docs-toc-link" data-toc-target="2-3-graceful-fallback-for-text-only-mcp-hosts">2.3 Graceful Fallback for Text-Only MCP Hosts</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#2-4-transport-parity-fsnotify-live-reload" class="docs-toc-link" data-toc-target="2-4-transport-parity-fsnotify-live-reload">2.4 Transport Parity &amp; fsnotify Live Reload</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#3-concrete-user-workflows-mapped-to-existing-okf-capabilities" class="docs-toc-link" data-toc-target="3-concrete-user-workflows-mapped-to-existing-okf-capabilities">3. Concrete User Workflows Mapped to Existing okf Capabilities</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-1-workflow-1-knowledge-graph-explorer-concept-inspector-ui-okf-explorer" class="docs-toc-link" data-toc-target="3-1-workflow-1-knowledge-graph-explorer-concept-inspector-ui-okf-explorer">3.1 Workflow 1: Knowledge Graph Explorer &amp; Concept Inspector (ui://okf/explorer)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-2-workflow-2-context-assembly-playground-token-budget-simulator-ui-okf-assembler" class="docs-toc-link" data-toc-target="3-2-workflow-2-context-assembly-playground-token-budget-simulator-ui-okf-assembler">3.2 Workflow 2: Context Assembly Playground &amp; Token Budget Simulator (ui://okf/assembler)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-3-workflow-3-grounded-q-a-attested-computation-inspector-ui-okf-qa" class="docs-toc-link" data-toc-target="3-3-workflow-3-grounded-q-a-attested-computation-inspector-ui-okf-qa">3.3 Workflow 3: Grounded Q&amp;A &amp; Attested Computation Inspector (ui://okf/qa)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#3-4-workflow-4-agent-skill-workbench-ui-okf-skill" class="docs-toc-link" data-toc-target="3-4-workflow-4-agent-skill-workbench-ui-okf-skill">3.4 Workflow 4: Agent Skill Workbench (ui://okf/skill)</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#4-mcp-server-data-contract-changes-pkg-server-mcp" class="docs-toc-link" data-toc-target="4-mcp-server-data-contract-changes-pkg-server-mcp">4. MCP Server &amp; Data Contract Changes (pkg/server/mcp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-1-server-initialization-file-layout" class="docs-toc-link" data-toc-target="4-1-server-initialization-file-layout">4.1 Server Initialization &amp; File Layout</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-2-existing-tools-proposed-ui-resource-mapping" class="docs-toc-link" data-toc-target="4-2-existing-tools-proposed-ui-resource-mapping">4.2 Existing Tools &amp; Proposed ui:// Resource Mapping</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-3-optional-proposed-extensions-strictly-separated-from-existing-6-tools" class="docs-toc-link" data-toc-target="4-3-optional-proposed-extensions-strictly-separated-from-existing-6-tools">4.3 Optional Proposed Extensions (Strictly Separated from Existing 6 Tools)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#4-4-conceptsummary-getconceptresult-compatibility" class="docs-toc-link" data-toc-target="4-4-conceptsummary-getconceptresult-compatibility">4.4 ConceptSummary &amp; GetConceptResult Compatibility</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#5-frontend-bundle-asset-strategy" class="docs-toc-link" data-toc-target="5-frontend-bundle-asset-strategy">5. Frontend Bundle &amp; Asset Strategy</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#5-1-reusing-pkg-generator-template-go-without-its-iframe-blockers" class="docs-toc-link" data-toc-target="5-1-reusing-pkg-generator-template-go-without-its-iframe-blockers">5.1 Reusing pkg/generator/template.go Without Its Iframe Blockers</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#5-2-embedding-build-pipeline-compatibility" class="docs-toc-link" data-toc-target="5-2-embedding-build-pipeline-compatibility">5.2 Embedding &amp; Build Pipeline Compatibility</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#6-security-csp-invariants" class="docs-toc-link" data-toc-target="6-security-csp-invariants">6. Security, CSP &amp; Invariants</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-1-deny-by-default-sandbox-csp-meta-ui-csp" class="docs-toc-link" data-toc-target="6-1-deny-by-default-sandbox-csp-meta-ui-csp">6.1 Deny-by-Default Sandbox CSP (_meta.ui.csp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-2-xss-sanitization-safe-link-handling" class="docs-toc-link" data-toc-target="6-2-xss-sanitization-safe-link-handling">6.2 XSS, Sanitization &amp; Safe Link Handling</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#6-3-read-only-transport-invariants" class="docs-toc-link" data-toc-target="6-3-read-only-transport-invariants">6.3 Read-Only &amp; Transport Invariants</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#7-phased-execution-plan-task-breakdown" class="docs-toc-link" data-toc-target="7-phased-execution-plan-task-breakdown">7. Phased Execution Plan &amp; Task Breakdown</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#dependency-order" class="docs-toc-link" data-toc-target="dependency-order">Dependency Order</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-1-mcp-apps-capability-negotiation-ui-resource-plumbing" class="docs-toc-link" data-toc-target="phase-1-mcp-apps-capability-negotiation-ui-resource-plumbing">Phase 1: MCP Apps Capability Negotiation &amp; ui:// Resource Plumbing</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-2-self-contained-embedded-ui-shell-postmessage-json-rpc-bridge" class="docs-toc-link" data-toc-target="phase-2-self-contained-embedded-ui-shell-postmessage-json-rpc-bridge">Phase 2: Self-Contained Embedded UI Shell &amp; postMessage JSON-RPC Bridge</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-3-workflow-1-explorer-workflow-2-context-assembly-playground" class="docs-toc-link" data-toc-target="phase-3-workflow-1-explorer-workflow-2-context-assembly-playground">Phase 3: Workflow 1 (Explorer) &amp; Workflow 2 (Context Assembly Playground)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-4-workflow-3-grounded-q-a-attestations-workflow-4-skill-workbench" class="docs-toc-link" data-toc-target="phase-4-workflow-3-grounded-q-a-attestations-workflow-4-skill-workbench">Phase 4: Workflow 3 (Grounded Q&amp;A &amp; Attestations) &amp; Workflow 4 (Skill Workbench)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#phase-5-optional-app-only-validation-tool-documentation-sync" class="docs-toc-link" data-toc-target="phase-5-optional-app-only-validation-tool-documentation-sync">Phase 5: Optional App-Only Validation Tool &amp; Documentation Sync</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#8-testing-verification-plan" class="docs-toc-link" data-toc-target="8-testing-verification-plan">8. Testing &amp; Verification Plan</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-1-automated-go-tests-pkg-server-mcp" class="docs-toc-link" data-toc-target="8-1-automated-go-tests-pkg-server-mcp">8.1 Automated Go Tests (pkg/server/mcp)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-2-verification-commands" class="docs-toc-link" data-toc-target="8-2-verification-commands">8.2 Verification Commands</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#8-3-manual-end-to-end-mcp-host-smoke-checklist" class="docs-toc-link" data-toc-target="8-3-manual-end-to-end-mcp-host-smoke-checklist">8.3 Manual End-to-End MCP Host Smoke Checklist</a></li>
+    </ul>
+        </nav>
+        <hr class="docs-toc-divider">
+        <a href="https://github.com/abcubed3/okf/blob/main/docs/mcp-apps-plan.md" target="_blank" rel="noopener noreferrer" class="docs-toc-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>
+    </div>
+</aside>
         </div>
     </main>
 

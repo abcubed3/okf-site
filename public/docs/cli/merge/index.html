@@ -94,7 +94,7 @@
     </header>
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="docs-layout docs-layout--with-toc">
             <aside class="docs-sidebar" aria-label="Documentation Navigation">
     <div class="docs-sidebar-section">
         <div class="docs-sidebar-heading">Getting Started</div>
@@ -143,12 +143,33 @@
 </aside>
             <article class="docs-content">
                 
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <div class="docs-page-header-bar">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <a href="/docs/cli/">CLI</a> <span aria-hidden="true">/</span>
         <span>merge</span>
       </nav>
+    <button class="btn-copy-markdown" type="button" data-markdown-url="/docs/cli/merge/index.md" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>
+</div>
+      <details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#usage" class="docs-toc-link active" data-toc-target="usage" aria-current="location">Usage</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#flags" class="docs-toc-link" data-toc-target="flags">Flags</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#examples" class="docs-toc-link" data-toc-target="examples">Examples</a></li>
+    </ul>
+    </nav>
+</details>
 
       <div class="docs-hero">
         <div class="docs-hero-meta">
@@ -215,12 +236,47 @@
         </div>
       </section>
 
-      <div class="docs-page-footer">
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">&larr; All CLI Commands</a>
-        <a href="/docs/" class="btn btn-secondary btn-sm">Docs Home</a>
-      </div>
+      <footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        <a href="/docs/cli/diff/" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; okf diff</span>
+    </a>
+        <a href="/docs/cli/auth/" class="docs-pagination-card docs-pagination-next" rel="next">
+        <span class="docs-pagination-label">Next</span>
+        <span class="docs-pagination-title">okf auth &rarr;</span>
+    </a>
+    </nav>
+    <div class="docs-page-footer-meta"><a href="https://github.com/abcubed3/okf-site/blob/main/content/cli-commands.json" target="_blank" rel="noopener noreferrer" class="docs-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a></div>
+</footer>
     
             </article>
+            <aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#usage" class="docs-toc-link active" data-toc-target="usage" aria-current="location">Usage</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#flags" class="docs-toc-link" data-toc-target="flags">Flags</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#examples" class="docs-toc-link" data-toc-target="examples">Examples</a></li>
+    </ul>
+        </nav>
+        <hr class="docs-toc-divider">
+        <a href="https://github.com/abcubed3/okf-site/blob/main/content/cli-commands.json" target="_blank" rel="noopener noreferrer" class="docs-toc-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>
+    </div>
+</aside>
         </div>
     </main>
 

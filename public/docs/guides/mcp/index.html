@@ -94,7 +94,7 @@
     </header>
 
     <main class="docs-main">
-        <div class="docs-layout">
+        <div class="docs-layout docs-layout--with-toc">
             <aside class="docs-sidebar" aria-label="Documentation Navigation">
     <div class="docs-sidebar-section">
         <div class="docs-sidebar-heading">Getting Started</div>
@@ -143,11 +143,36 @@
 </aside>
             <article class="docs-content">
                 
-      <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <div class="docs-page-header-bar">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span>
         <a href="/docs/">Docs</a> <span aria-hidden="true">/</span>
         <span>Model Context Protocol (MCP) Guide</span>
       </nav>
+    <button class="btn-copy-markdown" type="button" data-markdown-url="/docs/guides/mcp/index.md" aria-label="Copy page as Markdown">
+        <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span class="copy-md-text">Copy as Markdown</span>
+    </button>
+</div>
+      <details class="docs-toc-mobile">
+    <summary class="docs-toc-mobile-summary">
+        <span>On this page</span>
+        <svg class="docs-toc-chevron" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </summary>
+    <nav class="docs-toc-mobile-nav" aria-label="On this page">
+        <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#quick-agent-setup" class="docs-toc-link active" data-toc-target="quick-agent-setup" aria-current="location">Quick Agent Setup</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#running-the-mcp-server-manually" class="docs-toc-link" data-toc-target="running-the-mcp-server-manually">Running the MCP Server Manually</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#capabilities" class="docs-toc-link" data-toc-target="capabilities">Capabilities</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#tools" class="docs-toc-link" data-toc-target="tools">Tools</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#resources" class="docs-toc-link" data-toc-target="resources">Resources</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#mcp-apps-interactive-ui-io-modelcontextprotocol-ui" class="docs-toc-link" data-toc-target="mcp-apps-interactive-ui-io-modelcontextprotocol-ui">MCP Apps Interactive UI (io.modelcontextprotocol/ui)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#prompt" class="docs-toc-link" data-toc-target="prompt">Prompt</a></li>
+    </ul>
+    </nav>
+</details>
       <div class="docs-prose">
         <h1 id="model-context-protocol-mcp">Model Context Protocol (MCP)</h1>
 <p>The <code>okf</code> MCP server lets compatible AI clients inspect and query an OKF bundle at runtime. It exposes read-only tools, Markdown resources, and a prompt for exploring concepts and their relationships.</p>
@@ -216,12 +241,51 @@ okf agent setup --agent claude --remote --bundle acme/core</code></pre>
 <div class="flag-table-wrapper"><table class="flag-table"><thead><tr><th>Argument</th><th>Required</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>id</code></td><td>Yes</td><td>—</td><td>Starting concept ID, such as <code>tables/users</code>.</td></tr><tr><td><code>depth</code></td><td>No</td><td><code>2</code></td><td>Maximum graph-link depth to assemble.</td></tr></tbody></table></div>
 <p>The prompt assembles context from the graph around the requested concept, then returns a user message asking the model to summarize the concept, its metadata, and its relationships to other concepts.</p>
       </div>
-      <div class="docs-page-footer">
-        <a href="/docs/" class="btn btn-secondary btn-sm">&larr; Back to Docs</a>
-        <a href="/docs/cli/" class="btn btn-secondary btn-sm">Browse CLI Reference</a>
-      </div>
+      <footer class="docs-page-footer">
+    <nav class="docs-pagination" aria-label="Documentation pagination">
+        <a href="/docs/guides/assembly/" class="docs-pagination-card docs-pagination-prev" rel="prev">
+        <span class="docs-pagination-label">Previous</span>
+        <span class="docs-pagination-title">&larr; Context Assembly</span>
+    </a>
+        <a href="/docs/guides/inspect/" class="docs-pagination-card docs-pagination-next" rel="next">
+        <span class="docs-pagination-label">Next</span>
+        <span class="docs-pagination-title">Inspecting Bundles &rarr;</span>
+    </a>
+    </nav>
+    <div class="docs-page-footer-meta"><a href="https://github.com/abcubed3/okf/blob/main/docs/mcp.md" target="_blank" rel="noopener noreferrer" class="docs-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a></div>
+</footer>
     
             </article>
+            <aside class="docs-toc" aria-label="On this page">
+    <div class="docs-toc-inner">
+        <div class="docs-toc-heading" id="docs-toc-title">On this page</div>
+        <nav aria-labelledby="docs-toc-title">
+            <ul class="docs-toc-list">
+        <li class="docs-toc-item docs-toc-level-2"><a href="#quick-agent-setup" class="docs-toc-link active" data-toc-target="quick-agent-setup" aria-current="location">Quick Agent Setup</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#running-the-mcp-server-manually" class="docs-toc-link" data-toc-target="running-the-mcp-server-manually">Running the MCP Server Manually</a></li>
+        <li class="docs-toc-item docs-toc-level-2"><a href="#capabilities" class="docs-toc-link" data-toc-target="capabilities">Capabilities</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#tools" class="docs-toc-link" data-toc-target="tools">Tools</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#resources" class="docs-toc-link" data-toc-target="resources">Resources</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#mcp-apps-interactive-ui-io-modelcontextprotocol-ui" class="docs-toc-link" data-toc-target="mcp-apps-interactive-ui-io-modelcontextprotocol-ui">MCP Apps Interactive UI (io.modelcontextprotocol/ui)</a></li>
+        <li class="docs-toc-item docs-toc-level-3"><a href="#prompt" class="docs-toc-link" data-toc-target="prompt">Prompt</a></li>
+    </ul>
+        </nav>
+        <hr class="docs-toc-divider">
+        <a href="https://github.com/abcubed3/okf/blob/main/docs/mcp.md" target="_blank" rel="noopener noreferrer" class="docs-toc-edit-link">
+    <svg class="docs-edit-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+    </svg>
+    <span>Edit this page on GitHub</span>
+</a>
+    </div>
+</aside>
         </div>
     </main>
 
