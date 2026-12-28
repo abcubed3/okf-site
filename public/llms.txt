@@ -1,0 +1,48 @@
+# OKF-go
+
+> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, single-binary Go CLI for the Open Knowledge Format (OKF v0.3).
+
+Quickstart install: `curl -sSfL https://okfgo.dev/install.sh | sh`
+
+## Documentation
+
+- [Full Documentation (Single File)](https://okfgo.dev/llms-full.txt): Combined OKF-go overview, CLI command reference, and public user guides in one Markdown file.
+- [OKF-go Overview](https://okfgo.dev/index.md): Project overview, quickstart install commands, core workflow, and site sections.
+- [Documentation Hub](https://okfgo.dev/docs/index.md): Overview of OKFgo guides and CLI documentation.
+- [CLI Command Reference Index](https://okfgo.dev/docs/cli/index.md): All 20 okf CLI subcommands grouped by workflow.
+
+## Guides
+
+- [Harvesting Data Guide](https://okfgo.dev/docs/guides/harvesting.md): Extract metadata from Postgres, MySQL, BigQuery, Spanner, OpenAPI, Protobuf, Git, and web docs.
+- [Context Assembly Guide](https://okfgo.dev/docs/guides/assembly.md): Assemble deterministic BFS context and configure token-budget controls for AI agents.
+- [Model Context Protocol (MCP) Guide](https://okfgo.dev/docs/guides/mcp.md): Serve your OKF bundle to MCP clients over Standard I/O or Streamable HTTP.
+- [Inspecting Bundles Guide](https://okfgo.dev/docs/guides/inspect.md): CLI reference for okf inspect summary metrics, trust tiers, and metadata filtering.
+- [Authentication Guide](https://okfgo.dev/docs/guides/authentication.md): Authenticate with Google Cloud services like BigQuery and Cloud Spanner.
+- [Marketplace Publishing Guide](https://okfgo.dev/docs/guides/marketplace-publishing.md): Publish okf lint to GitHub Marketplace and GitLab CI/CD Catalog.
+
+## CLI Commands
+
+- [okf init](https://okfgo.dev/docs/cli/init.md): Scaffold a new OKF v0.3 knowledge bundle from embedded templates
+- [okf lint](https://okfgo.dev/docs/cli/lint.md): Validate an OKF knowledge bundle directory (defaults to '.')
+- [okf inspect](https://okfgo.dev/docs/cli/inspect.md): Inspect bundle summary metrics or filter concepts as JSON
+- [okf harvest](https://okfgo.dev/docs/cli/harvest.md): Harvest metadata from db, openapi, proto, git, or web
+- [okf assemble](https://okfgo.dev/docs/cli/assemble.md): Assemble dynamic context from a concept ID via BFS within token budgets
+- [okf mcp](https://okfgo.dev/docs/cli/mcp.md): Start the OKF MCP (Model Context Protocol) Server
+- [okf skill](https://okfgo.dev/docs/cli/skill.md): Manage AI Agent Skills (export bundle to SKILL.md, install official skill)
+- [okf agent](https://okfgo.dev/docs/cli/agent.md): Configure AI coding agents (install OKF skill and register MCP server)
+- [okf ask](https://okfgo.dev/docs/cli/ask.md): Ask grounded questions over the OKF knowledge graph
+- [okf lsp](https://okfgo.dev/docs/cli/lsp.md): Start the OKF Language Server Protocol implementation
+- [okf doc](https://okfgo.dev/docs/cli/doc.md): Compile or locally preview an OKF documentation portal with live reload
+- [okf sync](https://okfgo.dev/docs/cli/sync.md): Start the bi-directional knowledge sync daemon
+- [okf export](https://okfgo.dev/docs/cli/export.md): Export OKF bundles to other structured metadata formats
+- [okf diff](https://okfgo.dev/docs/cli/diff.md): Compare two OKF bundles for drift
+- [okf merge](https://okfgo.dev/docs/cli/merge.md): Merge two OKF bundles together
+- [okf auth](https://okfgo.dev/docs/cli/auth.md): Login to the OKF Hub and save API Key locally
+- [okf publish](https://okfgo.dev/docs/cli/publish.md): Publish an OKF bundle to the Hub
+- [okf push](https://okfgo.dev/docs/cli/push.md): Push incremental updates to an OKF bundle
+- [okf pull](https://okfgo.dev/docs/cli/pull.md): Pull an OKF bundle from the Hub
+- [okf search](https://okfgo.dev/docs/cli/search.md): Search public and private OKF bundles on the Hub
+
+## Optional
+
+- [MCP Apps Interactive UI Plan](https://okfgo.dev/docs/guides/mcp-apps-plan.md): Architecture and implementation plan for interactive UI extensions alongside OKF MCP tools.

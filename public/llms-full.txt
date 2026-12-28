@@ -1,0 +1,1448 @@
+# OKF-go
+
+> Turn databases, APIs, and docs into verified Markdown knowledge graphs for AI agents via MCP and Agent Skills. Fast, single-binary Go CLI for the Open Knowledge Format (OKF v0.3).
+
+- Website: https://okfgo.dev/
+- LLM Index: https://okfgo.dev/llms.txt
+- Full Documentation: https://okfgo.dev/llms-full.txt
+- Documentation Hub: https://okfgo.dev/docs/index.md
+- CLI Command Reference (20 commands): https://okfgo.dev/docs/cli/index.md
+- GitHub: https://github.com/abcubed3/okf
+
+## Quickstart Installation
+
+```bash
+curl -sSfL https://okfgo.dev/install.sh | sh
+```
+
+Alternative installation via Go (requires Go 1.27+):
+
+```bash
+go install github.com/abcubed3/okf/cmd/okf@latest
+```
+
+## Core Workflow
+
+1. **Harvest or author**: Run `okf init ./knowledge` or `okf harvest db|openapi|proto|git|web` to generate OKF v0.3 Markdown concepts.
+2. **Validate links & trust**: Run `okf lint ./knowledge --strict` to verify frontmatter schemas, provenance, freshness, and relative links.
+3. **Serve AI agents**: Run `okf mcp --bundle ./knowledge`, `okf agent setup`, `okf skill export`, or `okf assemble <id>`.
+
+## Site Overview
+
+- **Quickstart — Adopt in 3 commands**: Harvest or author, validate links and trust, and connect OKF to AI agents in 60 seconds.
+- **How OKF Works — Plain Markdown & BFS Graph**: Git-native Markdown concepts connected by standard links with deterministic BFS context assembly.
+- **CLI Preview — Interactive Terminal**: Preview okf harvest, okf lint, okf skill, okf mcp, and okf ask in the browser.
+- **Integrations — MCP, Skills, CI & Docker**: Copy-paste configuration for mcp.json, Agent Skills, GitHub Actions CI, and Docker HTTP MCP.
+- **Interactive Concept Parser Playground**: Edit YAML frontmatter and Markdown live to test OKF v0.3 validation, trust tiers, and links.
+
+## User Guides
+
+- [Harvesting Data Guide](https://okfgo.dev/docs/guides/harvesting.md): Extract metadata from Postgres, MySQL, BigQuery, Spanner, OpenAPI, Protobuf, Git, and web docs.
+- [Context Assembly Guide](https://okfgo.dev/docs/guides/assembly.md): Assemble deterministic BFS context and configure token-budget controls for AI agents.
+- [Model Context Protocol (MCP) Guide](https://okfgo.dev/docs/guides/mcp.md): Serve your OKF bundle to MCP clients over Standard I/O or Streamable HTTP.
+- [Inspecting Bundles Guide](https://okfgo.dev/docs/guides/inspect.md): CLI reference for okf inspect summary metrics, trust tiers, and metadata filtering.
+- [Authentication Guide](https://okfgo.dev/docs/guides/authentication.md): Authenticate with Google Cloud services like BigQuery and Cloud Spanner.
+- [Marketplace Publishing Guide](https://okfgo.dev/docs/guides/marketplace-publishing.md): Publish okf lint to GitHub Marketplace and GitLab CI/CD Catalog.
+
+---
+
+# CLI Command Reference (20 Commands)
+
+## `okf init`
+
+Group: Authoring & Validation
+
+Initializes a new Open Knowledge Format (OKF v0.3) directory structure with a root index.md, starter concept files, and optional okf.yaml and .gitignore files.
+
+### Usage
+
+```bash
+okf init [path] [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--template` | — | `minimal` | Starter template (minimal, analytics, service) |
+| `--title` | — | — | Bundle title for root index.md |
+| `--description` | — | — | Bundle description for root index.md |
+| `--license` | — | `Apache-2.0` | Bundle license for root index.md |
+| `--with-config` | — | `false` | Generate a commented okf.yaml configuration file |
+| `--config-only` | — | `false` | Generate only okf.yaml without overwriting bundle Markdown files |
+| `--with-gitignore` | — | `false` | Generate a .gitignore file for .okf/, .env, and docs/ |
+| `--force` | — | `false` | Overwrite existing files |
+
+### Examples
+
+Create a minimal bundle in ./knowledge:
+
+```bash
+okf init ./knowledge
+```
+
+Scaffold an analytics bundle with okf.yaml and .gitignore:
+
+```bash
+okf init ./knowledge --template analytics --with-config --with-gitignore
+```
+
+---
+
+## `okf lint`
+
+Group: Authoring & Validation
+
+Validates OKF v0.3 frontmatter schemas, provenance, freshness dates, and relative Markdown links across a bundle. Supports optional in-place v0.3 migration and strict warning enforcement for CI.
+
+### Usage
+
+```bash
+okf lint [path] [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--strict` | — | `false` | Treat validation warnings as errors |
+| `--migrate-v03` | — | `false` | Migrate bundle in-place to OKF v0.3 conformance before linting |
+| `--dry-run` | — | `false` | Preview --migrate-v03 changes without writing files to disk |
+| `--host` | — | — | OKF Hub host URL for remote resolution (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key for remote resolution |
+
+### Examples
+
+Validate a local bundle:
+
+```bash
+okf lint ./knowledge
+```
+
+Enforce strict validation in CI:
+
+```bash
+okf lint ./knowledge --strict
+```
+
+Preview OKF v0.3 migration without writing files:
+
+```bash
+okf lint ./knowledge --migrate-v03 --dry-run
+```
+
+---
+
+## `okf inspect`
+
+Group: Authoring & Validation
+
+Loads an OKF bundle and outputs structured JSON summary metrics—including counts by type, status, trust tier, staleness, and custom x-* extension keys—or returns matching concepts when --filter is provided.
+
+### Usage
+
+```bash
+okf inspect [flags] [path]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--filter` | — | — | Filter concepts (repeatable, combined with AND): type=<v>, status=<stable\|draft\|deprecated>, trust_tier=<unverified\|machine-confirmed\|human-reviewed>, extension_key=<x-...>, stable, draft, deprecated, unverified, superseded, stale, stale_within_30_days |
+
+### Examples
+
+Print bundle summary metrics as JSON:
+
+```bash
+okf inspect ./knowledge
+```
+
+List stale or unverified Metric concepts:
+
+```bash
+okf inspect --filter type=Metric --filter unverified ./knowledge
+```
+
+Find concepts expiring within 30 days:
+
+```bash
+okf inspect --filter stale_within_30_days ./knowledge
+```
+
+---
+
+## `okf harvest`
+
+Group: Core Workflow
+
+Extracts schemas, APIs, Protobuf definitions, Git repository structures, or web documentation into linked OKF v0.3 Markdown concept files. Supports optional Gemini AI enrichment to draft business descriptions.
+
+### Usage
+
+```bash
+okf harvest <type> [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf harvest db` | Harvest table and column metadata from PostgreSQL, MySQL, BigQuery, or Cloud Spanner |
+| `okf harvest openapi` | Harvest endpoints and schemas from an OpenAPI YAML/JSON specification |
+| `okf harvest proto` | Harvest services and messages from .proto files |
+| `okf harvest git` | Harvest concepts from a local Git repository |
+| `okf harvest web` | Crawl and harvest documentation pages from a starting URL |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--output` | — | `concepts` | Output directory for generated concepts (all harvest subcommands) |
+| `--dry-run` | — | `false` | Preview harvest file actions without creating directories or writing files |
+| `--force` | — | `false` | Overwrite existing concept files without skipping |
+| `--ai-enrich` | — | `false` | Use AI (Gemini) to generate business descriptions or extract frontmatter |
+| `--model` | — | `gemini-2.5-flash` | Gemini model to use for curation |
+| `--api-key` | — | — | Gemini API key (overrides GEMINI_API_KEY env var) |
+| `--driver` | — | — | [db] Database driver: 'postgres', 'spanner', 'bigquery', or 'mysql' |
+| `--conn` | — | — | [db] Database connection string or GCP project ID |
+| `--dataset` | — | — | [db] BigQuery dataset qualifier (required for bigquery) |
+| `--schema` | — | — | [db] Database schema or database name (defaults to 'public' for postgres) |
+| `--spec` | — | — | [openapi] Path to OpenAPI specification file (YAML/JSON) |
+| `--path` | — | — | [proto] Path to .proto file or directory containing .proto files |
+| `--repo` | — | `.` | [git] Path to the local git repository |
+| `--url` | — | — | [web] Starting URL to crawl (e.g., https://docs.example.com) |
+| `--depth` | — | `1` | [web] Maximum crawl depth |
+
+### Examples
+
+Harvest tables from PostgreSQL:
+
+```bash
+okf harvest db --driver postgres --conn "$DATABASE_URL" --output ./knowledge/tables
+```
+
+Harvest an OpenAPI spec with AI descriptions:
+
+```bash
+okf harvest openapi --spec ./openapi.yaml --output ./knowledge/apis --ai-enrich
+```
+
+Harvest a local Git repository:
+
+```bash
+okf harvest git --repo . --output ./knowledge
+```
+
+Harvest web docs up to depth 2:
+
+```bash
+okf harvest web --url https://docs.example.com --depth 2 --output ./knowledge/web
+```
+
+---
+
+## `okf assemble`
+
+Group: Core Workflow
+
+Builds the directed knowledge graph for an OKF bundle and performs deterministic Breadth-First Search (BFS) starting from <concept-id>, respecting depth, token, and character budgets. Outputs structured XML or Markdown ready for LLM prompts.
+
+### Usage
+
+```bash
+okf assemble <concept-id> [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | Path to the OKF knowledge bundle directory |
+| `--depth` | — | `2` | Maximum depth of link traversal |
+| `--max-tokens` | — | `4000` | Maximum token budget for assembled context (0 for unlimited) |
+| `--token-encoding` | — | `o200k_base` | Tokenizer encoding: 'o200k_base', 'cl100k_base', or 'heuristic' |
+| `--max-chars` | — | `16000` | Maximum character budget for assembled context (0 for unlimited) |
+| `--direction` | — | `bidirectional` | Link traversal direction: 'outbound', 'inbound', or 'bidirectional' |
+| `--format` | — | `xml` | Output format: 'xml' or 'markdown' |
+| `--monitor` | — | `false` | Display visual feedback showing context window consumption |
+| `--output` | `-o` | — | Write assembled context to a file path (use '-' for stdout) |
+| `--copy` | — | `false` | Copy assembled context to the system clipboard |
+| `--remote` | — | `false` | Run assemble in remote tracking mode |
+
+### Examples
+
+Assemble XML context within a 4,000-token budget:
+
+```bash
+okf assemble tables/orders --bundle ./knowledge --max-tokens 4000
+```
+
+Assemble Markdown context and copy to clipboard:
+
+```bash
+okf assemble metrics/mrr --bundle ./knowledge --format markdown --copy
+```
+
+Write outbound context to a file with budget monitor:
+
+```bash
+okf assemble tables/orders --direction outbound --depth 3 --monitor -o context.xml
+```
+
+---
+
+## `okf mcp`
+
+Group: AI & Serving | Aliases: `okf server`
+
+Serves your OKF knowledge bundle to AI coding agents and MCP clients over Standard I/O or Streamable HTTP. Exposes list_concepts, search_concepts, get_concept, assemble_context, export_agent_skill, and ask_knowledge_base tools. Also invokable as 'okf server'.
+
+### Usage
+
+```bash
+okf mcp [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | Path to the OKF knowledge bundle directory (or <org>/<bundle> with --remote) |
+| `--transport` | — | `stdio` | Transport mode: 'stdio' or 'http' |
+| `--bind` | — | `127.0.0.1` | Host or IP address to bind the HTTP transport server |
+| `--port` | — | `8080` | Port for HTTP transport server |
+| `--token` | — | — | Bearer token for HTTP transport authentication (overrides OKF_MCP_TOKEN) |
+| `--remote` | — | `false` | Proxy requests to the hosted MCP server on the OKF Hub |
+| `--host` | — | — | OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key (overrides OKF_HUB_API_KEY and ~/.okf/config.json) |
+| `--otel-endpoint` | — | — | OTLP endpoint URL or host:port for OpenTelemetry traces and metrics |
+| `--otel-protocol` | — | — | OTLP transport protocol: 'http/protobuf' or 'grpc' |
+| `--otel-service-name` | — | — | OpenTelemetry service.name resource attribute |
+| `--otel-insecure` | — | `false` | Allow insecure (non-TLS) OTLP connections |
+
+### Examples
+
+Start local MCP server over stdio:
+
+```bash
+okf mcp --bundle ./knowledge --transport stdio
+```
+
+Start authenticated HTTP MCP server:
+
+```bash
+OKF_MCP_TOKEN=secret okf mcp --bundle ./knowledge --transport http --port 8080
+```
+
+Proxy a remote OKF Hub bundle:
+
+```bash
+okf mcp --remote --bundle acme/warehouse
+```
+
+---
+
+## `okf skill`
+
+Group: AI & Serving
+
+Compiles an OKF knowledge bundle into a portable SKILL.md for coding agents or installs the official OKF authoring skill into your workspace for Claude Code, Cursor, Antigravity, or generic .agents/ directories.
+
+### Usage
+
+```bash
+okf skill <subcommand> [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf skill export` | Compile an OKF bundle into a domain-specific SKILL.md file |
+| `okf skill install` | Install the official OKF authoring skill into your workspace (alias: init) |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | [export] Path to the OKF knowledge bundle directory |
+| `--output` | — | `SKILL.md` | [export] Output path for the generated SKILL.md file |
+| `--name` | — | — | [export] Name of the skill (default inferred from bundle directory) |
+| `--desc` | — | — | [export] Description for agent skill activation |
+| `--tags` | — | — | [export] Comma-separated tag filter |
+| `--types` | — | — | [export] Comma-separated type filter |
+| `--no-attestations` | — | `false` | [export] Exclude attested computations section |
+| `--dir` | — | — | [install] Explicit target directory to install skill |
+| `--platform` | — | `agents` | [install] Target agent platform: 'agents', 'antigravity', 'claude', or 'cursor' |
+
+### Examples
+
+Install the official OKF skill for your workspace:
+
+```bash
+okf skill install
+```
+
+Compile a bundle into a domain SKILL.md:
+
+```bash
+okf skill export --bundle ./knowledge --output .agents/skills/warehouse/SKILL.md --name warehouse
+```
+
+---
+
+## `okf agent`
+
+Group: AI & Serving
+
+Automates onboarding for Claude Code, Claude Desktop, Cursor, and Antigravity by installing the OKF Agent Skill and registering the okf mcp server entry in the agent's MCP configuration file.
+
+### Usage
+
+```bash
+okf agent setup [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf agent setup` | Install OKF Agent Skill files and register the MCP server for target agents |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--agent` | — | `auto` | Target agent(s): claude, claude-desktop, cursor, antigravity, auto (comma-separated or repeated) |
+| `--bundle` | — | `.` | Path to local OKF bundle directory, or <org>/<bundle> when --remote is set |
+| `--remote` | — | `false` | Register a remote OKF Hub bundle via okf mcp --remote |
+| `--scope` | — | `project` | Configuration scope: 'project' or 'global' |
+| `--server-name` | — | `okf-knowledge` | Server key name under mcpServers |
+| `--dry-run` | — | `false` | Print planned changes without writing to disk |
+| `--skill-only` | — | `false` | Only install Agent Skill files; skip MCP configuration |
+| `--mcp-only` | — | `false` | Only update MCP configuration; skip Agent Skill installation |
+| `--no-backup` | — | `false` | Do not create a .bak backup before modifying existing MCP config files |
+
+### Examples
+
+Auto-detect agents and configure project skill + MCP:
+
+```bash
+okf agent setup --bundle ./knowledge
+```
+
+Preview Cursor and Claude setup without modifying files:
+
+```bash
+okf agent setup --agent claude,cursor --bundle ./knowledge --dry-run
+```
+
+---
+
+## `okf ask`
+
+Group: AI & Serving
+
+Selects relevant seed concepts from your OKF bundle, assembles bounded BFS graph context, and answers natural-language questions using Gemini with source citations and freshness metadata.
+
+### Usage
+
+```bash
+okf ask "<question>" [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | Path to the OKF knowledge bundle directory |
+| `--seed` | — | — | Explicit seed concept ID |
+| `--depth` | — | `2` | Graph traversal depth |
+| `--max-chars` | — | `16000` | Maximum character budget |
+| `--model` | — | — | Gemini model name |
+| `--api-key` | — | — | Gemini API key |
+| `--raw` | — | `false` | Output only raw answer without metadata headers |
+
+### Examples
+
+Ask a grounded question over ./knowledge:
+
+```bash
+okf ask "How do we calculate monthly recurring revenue?" --bundle ./knowledge
+```
+
+Anchor the answer to a specific seed concept:
+
+```bash
+okf ask "Which tables join to orders?" --bundle ./knowledge --seed tables/orders --raw
+```
+
+---
+
+## `okf lsp`
+
+Group: Authoring & Validation
+
+Runs the OKF Language Server over stdin/stdout to provide real-time frontmatter diagnostics, schema validation, and link checking inside editors such as VS Code, Neovim, and Cursor.
+
+### Usage
+
+```bash
+okf lsp
+```
+
+### Flags
+
+This command takes no command-specific flags. Pass `--help` for usage details.
+
+### Examples
+
+Start the OKF Language Server on stdio:
+
+```bash
+okf lsp
+```
+
+---
+
+## `okf doc`
+
+Group: Core Workflow
+
+Compiles an OKF bundle into a standalone interactive HTML documentation portal with an embedded concept graph visualizer. Use 'okf doc serve' or '--serve' for a local preview server with file watching and live reload.
+
+### Usage
+
+```bash
+okf doc [serve] [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf doc serve` | Build and serve the documentation portal locally with live reload |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | Path to the OKF knowledge bundle directory |
+| `--output` | — | `docs` | Output directory for generated documentation portal (temporary directory for 'doc serve') |
+| `--serve` | — | `false` | Start a local preview server with live reload after building |
+| `--host` | — | `127.0.0.1` | Host or IP address to bind the preview server |
+| `--port` | — | `8080` | Port for the preview server |
+| `--no-open` | — | `false` | Do not automatically open the browser when serving |
+| `--no-watch` | — | `false` | Disable file watching and live reload when serving |
+
+### Examples
+
+Compile static HTML graph docs:
+
+```bash
+okf doc --bundle ./knowledge --output ./docs-out
+```
+
+Preview docs locally with live reload:
+
+```bash
+okf doc serve --bundle ./knowledge --port 8080
+```
+
+---
+
+## `okf sync`
+
+Group: Bundle Operations
+
+Synchronizes OKF concepts with external knowledge sources defined in okf.yaml. Can run once, preview changes with --dry-run, or run continuously as a background daemon.
+
+### Usage
+
+```bash
+okf sync [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | Path to the OKF knowledge bundle directory |
+| `--config` | — | `okf.yaml` | Path to the sync configuration file |
+| `--daemon` | — | `false` | Run continuously as a daemon |
+| `--interval` | — | `300` | Sync interval in seconds (when running as daemon) |
+| `--dry-run` | — | `false` | Preview sync actions without writing to remote APIs or local files |
+
+### Examples
+
+Preview a one-shot sync:
+
+```bash
+okf sync --bundle ./knowledge --config okf.yaml --dry-run
+```
+
+Run sync continuously every 5 minutes:
+
+```bash
+okf sync --bundle ./knowledge --daemon --interval 300
+```
+
+---
+
+## `okf export`
+
+Group: Bundle Operations
+
+Converts an OKF knowledge bundle into JSON-LD (Schema.org / Linked Data) or delegates to Agent Skill export (SKILL.md).
+
+### Usage
+
+```bash
+okf export <type> [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf export jsonld` | Export bundle concepts and relationships as a JSON-LD file |
+| `okf export skill` | Export bundle as an Agent Skill SKILL.md (alias: agent-skill) |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--bundle` | — | `.` | [jsonld] Path to the OKF knowledge bundle directory |
+| `--output` | — | `schema.jsonld` | [jsonld] Output path for the generated JSON-LD schema file |
+
+### Examples
+
+Export a bundle to JSON-LD:
+
+```bash
+okf export jsonld --bundle ./knowledge --output schema.jsonld
+```
+
+Export a bundle to SKILL.md:
+
+```bash
+okf export skill --bundle ./knowledge --output SKILL.md
+```
+
+---
+
+## `okf diff`
+
+Group: Bundle Operations
+
+Compares two OKF bundle directories and reports added, removed, and modified concepts so teams can review metadata drift across environments or branches.
+
+### Usage
+
+```bash
+okf diff <bundle-path-a> <bundle-path-b>
+```
+
+### Flags
+
+This command takes no command-specific flags. Pass `--help` for usage details.
+
+### Examples
+
+Compare two local bundle snapshots:
+
+```bash
+okf diff ./knowledge-prev ./knowledge-next
+```
+
+---
+
+## `okf merge`
+
+Group: Bundle Operations
+
+Combines two OKF knowledge bundles into a single output directory using a deterministic conflict resolution strategy (union, ours, or theirs).
+
+### Usage
+
+```bash
+okf merge <bundle-path-source> <bundle-path-target> [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--strategy` | — | `union` | Merge strategy: 'union', 'ours', or 'theirs' |
+| `--output` | — | — | Output directory for the merged bundle (defaults to source bundle path) |
+
+### Examples
+
+Merge two bundles into a combined directory:
+
+```bash
+okf merge ./knowledge-core ./knowledge-finance --strategy union --output ./knowledge-merged
+```
+
+---
+
+## `okf auth`
+
+Group: OKF Hub
+
+Authenticates the CLI with the OKF Hub and saves credentials locally in ~/.okf/config.json for publish, push, pull, search, and remote MCP operations.
+
+### Usage
+
+```bash
+okf auth login [flags]
+```
+
+### Subcommands
+
+| Subcommand | Description |
+| --- | --- |
+| `okf auth login` | Save an OKF Hub API key via interactive prompt or --token flag |
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--token` | — | — | [login] OKF Hub API Key (if you prefer not to use the interactive prompt) |
+
+### Examples
+
+Authenticate interactively:
+
+```bash
+okf auth login
+```
+
+Authenticate non-interactively in CI:
+
+```bash
+okf auth login --token "$OKF_HUB_API_KEY"
+```
+
+---
+
+## `okf publish`
+
+Group: OKF Hub
+
+Packages and publishes a validated OKF knowledge bundle to the OKF Hub under a canonical <org>/<bundle> identifier.
+
+### Usage
+
+```bash
+okf publish [path] [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--id` | — | — | Canonical Hub bundle ID (<org>/<bundle>) |
+| `--host` | — | — | OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key (overrides env and config) |
+
+### Examples
+
+Publish ./knowledge to OKF Hub:
+
+```bash
+okf publish ./knowledge --id acme/warehouse
+```
+
+---
+
+## `okf push`
+
+Group: OKF Hub
+
+Pushes incremental changes from a local OKF bundle directory to an existing bundle on the OKF Hub.
+
+### Usage
+
+```bash
+okf push [path] [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--id` | — | — | Canonical Hub bundle ID (<org>/<bundle>) |
+| `--host` | — | — | OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key (overrides env and config) |
+
+### Examples
+
+Push updates to an existing Hub bundle:
+
+```bash
+okf push ./knowledge --id acme/warehouse
+```
+
+---
+
+## `okf pull`
+
+Group: OKF Hub
+
+Downloads a published OKF bundle from the OKF Hub into your local workspace.
+
+### Usage
+
+```bash
+okf pull <uri> [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--host` | — | — | OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key (overrides env and config) |
+
+### Examples
+
+Pull a bundle from OKF Hub:
+
+```bash
+okf pull acme/warehouse
+```
+
+---
+
+## `okf search`
+
+Group: OKF Hub
+
+Queries the OKF Hub catalog for public and private knowledge bundles by keyword or tag.
+
+### Usage
+
+```bash
+okf search [query] [flags]
+```
+
+### Flags
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--tag` | — | — | Filter search by tag |
+| `--host` | — | — | OKF Hub host URL (overrides OKF_HUB_HOST and ~/.okf/config.json) |
+| `--api-key` | — | — | OKF Hub API Key |
+
+### Examples
+
+Search OKF Hub bundles by keyword:
+
+```bash
+okf search billing
+```
+
+Filter Hub search by tag:
+
+```bash
+okf search --tag analytics
+```
+
+---
+
+# User Guides
+
+<!-- Source: https://okfgo.dev/docs/guides/harvesting.md -->
+
+# Harvesting Data
+
+The `okf harvest` command connects to various external systems, extracts their metadata or content, and converts them into structured OKF Concept markdown files.
+
+## Database Harvesting
+
+Extract tables, schema definitions, columns, and foreign key relationships. Supported drivers include `postgres`, `mysql`, `bigquery`, and `spanner`.
+
+**Example: PostgreSQL**
+```bash
+# Connects to a local Postgres database and extracts the 'public' schema
+okf harvest db \
+  --driver postgres \
+  --conn "postgres://user:pass@localhost:5432/mydb?sslmode=disable" \
+  --schema public \
+  --output ./okf-bundle
+```
+
+**Example: Google Cloud BigQuery**
+*(Requires Application Default Credentials. See [Authentication Guide](https://okfgo.dev/docs/guides/authentication.md))*
+```bash
+okf harvest db \
+  --driver bigquery \
+  --conn "projects/my-gcp-project-id/datasets/e_commerce_analytics" \
+  --output ./okf-bundle
+```
+
+## Git Harvesting
+
+Extract the commit history of a repository. It analyzes commit messages and file changes, outputting concepts for the `Git Repository`, each `Git Commit`, and each `Git Contributor`.
+
+**Example: Local Repository**
+```bash
+okf harvest git \
+  --repo /path/to/local/repo \
+  --output ./okf-bundle
+```
+
+**Example: Remote Repository**
+```bash
+okf harvest git \
+  --repo https://github.com/abcubed3/okf.git \
+  --output ./okf-bundle
+```
+
+## Web Crawler
+
+Extracts textual content from a web page (and recursively from linked pages) and converts it to markdown concepts.
+
+```bash
+okf harvest web \
+  --url https://example.com/docs \
+  --output ./okf-bundle
+```
+
+## OpenAPI Specification
+
+Parses a Swagger v2 or OpenAPI v3 YAML/JSON file. It creates discrete `API Endpoint` OKF concepts for every endpoint operation (e.g., `GET /users`).
+
+```bash
+okf harvest openapi \
+  --spec ./api-spec.yaml \
+  --output ./okf-bundle
+```
+
+## Protobuf Schemas
+
+Parses Protocol Buffer (`.proto`) files. It extracts Services, RPC Methods, and Message definitions into interconnected OKF concepts, linking method requests and responses to their respective Message definitions.
+
+```bash
+okf harvest proto \
+  --path ./proto \
+  --output ./okf-bundle
+```
+
+---
+
+<!-- Source: https://okfgo.dev/docs/guides/assembly.md -->
+
+# Context Assembly
+
+After harvesting metadata into an OKF bundle, you can assemble related concepts into context for large language models (LLMs) and AI agents. `okf` builds a graph from the bundle; during `okf ask` or `okf assemble`, it selects a starting concept and traverses related concepts deterministically.
+
+## How the Graph Is Built
+
+OKF concepts are connected via markdown links (e.g., a Database Table links to its Database Schema, which links to its Project). When an LLM asks a question about a specific concept, it often needs the surrounding context.
+
+`assembly.BuildGraph` creates one node for each concept in the bundle. For concepts without parse errors, it extracts internal links from Markdown bodies using Goldmark's AST parser, and also reads each concept's `superseded_by` frontmatter value as a link. A resolved link becomes a directed edge from the source concept to its target.
+
+External URLs and URI schemes, fragment-only links, links that escape the bundle, links to concepts not in the bundle, and self-links are excluded. Duplicate links from the same concept are recorded once. Each accepted outbound edge is also represented as an inbound edge on its target, so assembly can traverse outbound, inbound, or both directions.
+
+## Traversal and Defaults
+
+Assembly uses breadth-first search (BFS), starting with the selected concept at depth zero. The default `MaxDepth` is `2`, meaning it can include concepts up to two graph edges away. The default direction is bidirectional. Since `superseded_by` is included as an ordinary graph edge, it is traversed according to this same direction and `MaxDepth`.
+
+The default options from `assembly.DefaultOptions()` are:
+
+| Option          |         Default | Meaning                                                                          |
+| --------------- | --------------: | -------------------------------------------------------------------------------- |
+| `MaxDepth`      |               2 | Maximum graph-edge distance from the start concept                               |
+| `MaxHops`       |               8 | Maximum `superseded_by` links followed when resolving an AI query's seed concept |
+| `MaxCharacters` |          16,000 | Maximum assembled character budget                                               |
+| `MaxTokens`     |           4,000 | Estimated token budget                                                           |
+| `Direction`     | `bidirectional` | Follow inbound and outbound graph edges                                          |
+| `Format`        |           `xml` | Serialize the assembled concepts as XML                                          |
+
+`MaxHops` and `MaxDepth` are separate limits. In AI query flows, a deprecated seed concept is followed through up to eight `superseded_by` links before graph assembly; this does not increase or replace the graph traversal depth. The validator uses the same default hop count but expands its cycle-detection walk to cover the bundle's concept count, so eight is not a hard cap for validator cycle checks. The `okf assemble` command starts from the requested concept ID directly and uses `--depth` for graph traversal.
+
+Budgets are checked against each formatted concept payload; the outer XML `<context>` wrapper is not counted. Tokens are estimated at roughly one token per four characters. Assembly stops when adding the next concept would exceed either active budget; it does not skip that concept and continue looking for smaller ones. Set `MaxCharacters` or `MaxTokens` to `0` to disable that respective budget. The CLI's `--max-chars` default is `16000`, and its token budget is derived as `max-chars / 4`.
+
+## Example
+
+Assemble context for a specific table up to 10,000 characters:
+
+```bash
+# Assemble context for a specific table up to 10,000 characters
+okf assemble tables/users \
+  --bundle ./okf-bundle \
+  --max-chars 10000 \
+  --format xml
+```
+
+---
+
+<!-- Source: https://okfgo.dev/docs/guides/mcp.md -->
+
+# Model Context Protocol (MCP)
+
+The `okf` MCP server lets compatible AI clients inspect and query an OKF bundle at runtime. It exposes read-only tools, Markdown resources, and a prompt for exploring concepts and their relationships.
+
+## Quick Agent Setup
+
+Use `okf agent setup` to install the official OKF Agent Skill and merge the `okf-knowledge` MCP server entry into your client config without editing JSON by hand:
+
+```bash
+# Workspace onboarding for Claude Code and Cursor
+okf agent setup --agent claude,cursor --bundle ./okf-bundle
+
+# Global MCP registration for Claude Desktop
+okf agent setup --agent claude-desktop --bundle ./okf-bundle
+
+# Preview planned file changes without writing to disk
+okf agent setup --agent auto --bundle ./okf-bundle --dry-run
+
+# Connect to a hosted OKF Hub bundle via the remote stdio bridge
+okf agent setup --agent claude --remote --bundle acme/core
+```
+
+Existing `mcpServers` entries and unrelated keys are preserved, a `.bak` backup is written before updating existing files (disable with `--no-backup`), and malformed JSON files are never overwritten.
+
+## Running the MCP Server Manually
+
+Start the server over Standard I/O:
+
+```bash
+okf mcp --transport stdio --bundle ./okf-bundle
+```
+
+For MCP clients that support Streamable HTTP, start the server on port `8080`:
+
+```bash
+okf mcp --transport http --port 8080 --bundle ./okf-bundle
+```
+
+The HTTP transport binds `127.0.0.1` by default (`--bind 127.0.0.1`) and defaults to port `8080`, so `--port` can be omitted to use that default. The local server is available at `http://127.0.0.1:8080` and validates the HTTP `Host` header against loopback hosts to prevent DNS rebinding.
+
+To expose the HTTP server on a non-loopback interface (such as inside a container or shared network), specify `--bind` and configure a bearer token via the `OKF_MCP_TOKEN` environment variable (recommended over `--token` to avoid exposing secrets in process lists):
+
+```bash
+OKF_MCP_TOKEN=<secret> okf mcp --transport http --bind 0.0.0.0 --port 8080 --bundle ./okf-bundle
+```
+
+Non-loopback bindings refuse to start unless a bearer token is configured. Clients must authenticate using the `Authorization: Bearer <secret>` HTTP header.
+
+## Capabilities
+
+The MCP server registers the following tools, resources, and prompts.
+
+### Tools
+
+All tools are annotated as read-only, idempotent, and non-destructive.
+
+| Tool                 | Arguments                                                                                            | Purpose and result                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_concepts`      | `exclude_deprecated` (optional boolean; default `false`)                                             | Lists valid concepts with their IDs, types, titles, descriptions, tags, lifecycle status, trust tier, and `superseded_by` value.                                                                                                                                                                                                                                            |
+| `search_concepts`    | `query`, `type`, `tag`, `exclude_deprecated` (all optional; last is a boolean defaulting to `false`) | Searches by query (ID, title, description, or tags) and/or filters by type or tag. Returns matching concept summaries. Supplied filters are combined.                                                                                                                                                                                                                       |
+| `get_concept`        | `id` (required string)                                                                               | Returns a concept's frontmatter and body, along with its ID and path.                                                                                                                                                                                                                                                                                                       |
+| `assemble_context`   | `id` (required string); `depth`, `direction`, `max_chars`, `format` (optional)                       | Assembles a graph neighborhood and returns its context, character/token totals, and included nodes. Defaults: depth `2`, direction `bidirectional`, character budget `16000`, format `xml`. Direction may be `outbound`, `inbound`, or `bidirectional`; format may be `xml` or `markdown`. Depth is clamped to `0`–`10`; a supplied `max_chars` is clamped to `1`–`200000`. |
+| `export_agent_skill` | `name`, `description`, `tag`, `type`, `include_attestations` (all optional)                          | Compiles the bundle, optionally filtered by tag or type, into an Agent Skill document. The default name is `okf-domain-knowledge`; `include_attestations` defaults to `true`.                                                                                                                                                                                               |
+| `ask_knowledge_base` | `query` (required string); `seed_concept`, `depth` (optional)                                        | Answers a natural-language question grounded in bundle concepts and attested computations. Depth defaults to `2` (`<= 0` uses the default; positive values are clamped to `1`–`10`). Returns the answer, chosen seed concept, referenced concepts, and attestations. |
+| `get_bundle_graph`   | `exclude_deprecated` (optional boolean; default `false`)                                             | **App-only (`_meta.ui.visibility: ["app"]`)**. Returns bundle metadata, sorted concept nodes with trust/staleness signals, directed edges, type/tag facets, and `log.md` content for interactive UI views.                                                              |
+| `validate_bundle`    | *(none)*                                                                                             | **App-only (`_meta.ui.visibility: ["app"]`)**. Runs offline `validator.ValidateBundle` conformance checks against the loaded bundle and returns issues with severity counts for the Governance UI tab.                                                                 |
+
+Note: MCP clients that do not implement `_meta.ui.visibility` filtering will see all 8 tools in `tools/list`, including `get_bundle_graph` and `validate_bundle`.
+
+For `assemble_context`, the server starts from the requested concept and traverses the graph using the selected direction and depth. `max_chars` also determines the estimated token budget at roughly one token per four characters. A `max_chars` value of zero is clamped to one; it does not disable the budget through this tool.
+
+### Resources
+
+| URI                   | MIME type                     | Contents                                                                                                                                    |
+| --------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `okf://index`         | `text/markdown`               | Bundle title and description, available OKF version and license, and a sorted list of valid concepts with links to their concept resources. |
+| `okf://concept/{+id}` | `text/markdown`               | The raw concept document, including frontmatter and body. For example: `okf://concept/tables/users`.                                        |
+| `okf://graph.json`    | `application/json`            | Bundle metadata, sorted valid concept nodes (with trust tier and staleness signals), directed edges, type/tag facets, and `log.md` content. |
+| `ui://okf/explorer`   | `text/html;profile=mcp-app`   | Interactive Knowledge Graph Explorer & Concept Inspector UI shell.                                                                          |
+| `ui://okf/assembler`  | `text/html;profile=mcp-app`   | Interactive BFS Context Assembly Playground & Token Budget Simulator UI shell.                                                              |
+| `ui://okf/qa`         | `text/html;profile=mcp-app`   | Grounded Q&A & Read-Only Attested Computation Inspector UI shell.                                                                           |
+| `ui://okf/skill`      | `text/html;profile=mcp-app`   | Interactive Agent Skill (`SKILL.md`) filter and export workbench UI shell.                                                                  |
+
+Reading a concept resource for an unknown ID returns an error.
+
+### MCP Apps Interactive UI (`io.modelcontextprotocol/ui`)
+
+When connected to an MCP Apps-capable host, `okf` advertises the `io.modelcontextprotocol/ui` server extension capability (`mimeTypes: ["text/html;profile=mcp-app"]`) and attaches `_meta.ui` only to the discovery tools so multi-step agent workflows do not render repeated iframes:
+
+- **Discovery Tools with UI Metadata (`visibility: ["model", "app"]`)**: `list_concepts` and `search_concepts` point to `ui://okf/explorer` via `_meta.ui.resourceUri`.
+- **Non-Triggering Model Tools**: `get_concept`, `assemble_context`, `export_agent_skill`, and `ask_knowledge_base` omit `_meta.ui` so calling them during multi-step workflows does not launch additional UI frames. Once the interactive shell is open, its tabs still invoke these tools over `bridge.callTool`, and all four `ui://okf/*` view resources remain available.
+- **Antigravity Entrypoints (`com.google.antigravity/ui`)**: `list_concepts` also declares `_meta["com.google.antigravity/ui"].entrypoints` with `aux_pane` and `global` entrypoints (`title: "OKF Explorer"`), allowing Antigravity users to open the Knowledge Explorer directly from the side pane or sidebar.
+- **App-Only Helper Tools (`visibility: ["app"]`)**: `get_bundle_graph` (returns the bundle graph, facets, and trust/staleness signals) and `validate_bundle` (runs offline `validator.ValidateBundle` checks for the Governance tab) are hidden from the LLM's model-facing tool list and marked read-only, idempotent, non-destructive, and closed-world.
+- **Security & CSP**: Every `ui://okf/*` resource is self-contained (zero external CDNs, zero Node build steps) and declares `_meta.ui.csp` with empty `resourceDomains`, `connectDomains`, and `frameDomains` so all iframe communication runs exclusively over the `postMessage` JSON-RPC bridge. Attested Computations are inspected strictly read-only with parameter preview; queries are never executed from the UI.
+- **Text-Only Client Fallback**: Text-only and CLI MCP clients ignore `_meta.ui` and continue receiving unchanged `TextContent` and `StructuredContent` payloads without any HTML leakage.
+
+### Prompt
+
+The server provides the `okf_concept_context` prompt:
+
+| Argument | Required | Default | Description                                  |
+| -------- | -------- | ------- | -------------------------------------------- |
+| `id`     | Yes      | —       | Starting concept ID, such as `tables/users`. |
+| `depth`  | No       | `2`     | Maximum graph-link depth to assemble.        |
+
+The prompt assembles context from the graph around the requested concept, then returns a user message asking the model to summarize the concept, its metadata, and its relationships to other concepts.
+
+---
+
+<!-- Source: https://okfgo.dev/docs/guides/inspect.md -->
+
+# Inspecting OKF Bundles (`okf inspect`)
+
+`okf inspect` provides read-only bundle summary metrics and metadata filtering over a parsed OKF bundle, emitting JSON output.
+
+## Usage
+
+```bash
+okf inspect [flags] [path]
+```
+
+- `path`: Optional path (or Git URL) to the OKF bundle directory. Defaults to `.` (current working directory).
+
+### Flags
+
+| Flag       | Type     | Repeatable | Description                                                                                         |
+| :--------- | :------- | :--------- | :-------------------------------------------------------------------------------------------------- |
+| `--filter` | `string` | Yes        | Filter concepts by metadata predicate. Multiple `--filter` flags are combined with logical **AND**. |
+
+When no `--filter` flags are supplied, `okf inspect` runs in **summary mode**. When one or more `--filter` flags are supplied, it runs in **filter mode**. Flags may be placed before or after `[path]`.
+
+---
+
+## Supported Filters
+
+### Parameterized Filters (`name=value`)
+
+| Filter                | Valid Values                                        | Description                                                                                                          |
+| :-------------------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `type=<value>`        | Any non-empty string                                | Matches concepts whose `type` equals `<value>`.                                                                      |
+| `status=<value>`      | `stable`, `draft`, `deprecated`                     | Matches concepts with the given lifecycle status. Omitted `status` is treated as `stable` per the OKF specification. |
+| `trust_tier=<value>`  | `unverified`, `machine-confirmed`, `human-reviewed` | Matches concepts with the derived current trust tier (OKF v0.3 §5.3).                                                |
+| `extension_key=<key>` | Any `x-*` key (e.g. `x-team-owner`)                 | Matches concepts containing `<key>` in their top-level frontmatter mapping.                                          |
+
+### Bare-Name Boolean Filters (`name`)
+
+| Filter                 | Description                                                                                        |
+| :--------------------- | :------------------------------------------------------------------------------------------------- |
+| `stable`               | Shorthand for `status=stable` (includes concepts with omitted `status`).                           |
+| `draft`                | Shorthand for `status=draft`.                                                                      |
+| `deprecated`           | Shorthand for `status=deprecated`.                                                                 |
+| `unverified`           | Shorthand for `trust_tier=unverified`.                                                             |
+| `superseded`           | Matches concepts with a non-empty `superseded_by` field.                                           |
+| `stale`                | Matches concepts that are already stale at `as_of` (`as_of >= stale_after`).                       |
+| `stale_within_30_days` | Matches concepts whose `stale_after` falls within the inclusive window `[as_of, as_of + 30 days]`. |
+
+Unknown filter names, missing required values, invalid enum values, or unexpected `=value` arguments on bare filters return an error.
+
+---
+
+## Output Format
+
+`okf inspect` always writes a single JSON envelope with `mode` and `as_of` (UTC RFC3339 timestamp captured once per run). Empty arrays and objects serialize as `[]` and `{}` rather than `null`.
+
+### Output Shapes
+
+#### `inspectEnvelope`
+
+```go
+type inspectEnvelope struct {
+	Mode       inspectMode        `json:"mode"`                  // "summary" | "filter"
+	AsOf       string             `json:"as_of"`                 // RFC3339 UTC timestamp
+	Summary    *inspectSummary    `json:"summary,omitzero"`      // present in summary mode
+	Filters    []filterDescriptor `json:"filters,omitzero"`      // present in filter mode
+	MatchCount *int               `json:"match_count,omitzero"`  // present in filter mode
+	Concepts   []conceptMatch     `json:"concepts,omitzero"`     // present in filter mode
+}
+
+type filterDescriptor struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+type conceptMatch struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+```
+
+#### `inspectSummary`
+
+```go
+type inspectSummary struct {
+	TotalConcepts     int               `json:"total_concepts"`
+	Types             map[string]int    `json:"types"`
+	Draft             int               `json:"draft"`
+	Deprecated        int               `json:"deprecated"`
+	Unverified        int               `json:"unverified"`
+	ExtensionKeys     []string          `json:"extension_keys"`
+	Superseded        int               `json:"superseded"`
+	StaleWithin30Days int               `json:"stale_within_30_days"`
+	Stale             int               `json:"stale"`
+	UnableToParse     []parseErrorEntry `json:"unable_to_parse"`
+}
+
+type parseErrorEntry struct {
+	ID    string `json:"id"`
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+```
+
+### Summary Mode
+
+Each metric is calculated independently across all successfully parsed concepts (concepts with parse errors are excluded from `total_concepts` and all metric counts, and listed separately under `unable_to_parse`).
+
+```bash
+okf inspect ./testdata/bundles/v0_3-example
+```
+
+```json
+{
+  "mode": "summary",
+  "as_of": "2026-11-30T19:55:54Z",
+  "summary": {
+    "total_concepts": 3,
+    "types": {
+      "Attested Computation": 1,
+      "Metric": 1,
+      "Reference": 1
+    },
+    "draft": 0,
+    "deprecated": 0,
+    "unverified": 1,
+    "extension_keys": ["x-acme-owner"],
+    "superseded": 0,
+    "stale_within_30_days": 0,
+    "stale": 0,
+    "unable_to_parse": []
+  }
+}
+```
+
+### Filter Mode
+
+Returns the applied filter descriptors (`name` and `description`), `match_count`, and matching concept `id` and `path` values sorted deterministically by `id`. Concepts with parse errors are excluded from filter results.
+
+```bash
+okf inspect --filter type=Metric --filter stable ./testdata/bundles/v0_3-example
+```
+
+```json
+{
+  "mode": "filter",
+  "as_of": "2026-11-30T19:57:51Z",
+  "filters": [
+    {
+      "name": "type",
+      "description": "concept type equals \"Metric\""
+    },
+    {
+      "name": "status",
+      "description": "concept lifecycle status is stable"
+    }
+  ],
+  "match_count": 1,
+  "concepts": [
+    {
+      "id": "metrics/mrr",
+      "path": "metrics/mrr.md"
+    }
+  ]
+}
+```
+
+---
+
+## Semantics & Notes
+
+- **Freshness window**: Both endpoints of `[as_of, as_of + 30 days]` are inclusive. A concept with `stale_after == as_of` is counted in both `stale` and `stale_within_30_days`.
+- **Top-level extensions**: `extension_keys` and `--filter extension_key=...` inspect only top-level `x-*` frontmatter keys, not nested extension keys inside `sources` or other sub-objects.
+- **No graph build**: `okf inspect` operates directly on parsed frontmatter metadata and does not scan concept bodies or build the assembly graph.
+
+---
+
+<!-- Source: https://okfgo.dev/docs/guides/authentication.md -->
+
+# Authentication Guide
+
+When harvesting metadata from Google Cloud services such as BigQuery and Cloud Spanner, the `okf` CLI natively relies on **Google Application Default Credentials (ADC)**. 
+
+The tool **does not** accept explicit passwords, API keys, or JSON service account file paths via command-line flags for these services. Instead, it securely delegates authentication to the Google Cloud SDK layer.
+
+## BigQuery
+
+When using the `bigquery` driver, the `--conn` string can be either the **Google Cloud Project ID** (alongside a `--dataset` flag), or the full resource name formatted as `projects/PROJECT_ID/datasets/DATASET_ID`.
+
+```bash
+# Example: Harvesting a BigQuery dataset using the full resource name
+okf harvest db --driver bigquery --conn "projects/my-gcp-project/datasets/e_commerce" --output ./okf-bundle
+```
+
+## Cloud Spanner
+
+When using the `spanner` driver, the `--conn` string must be a fully qualified Spanner Database DSN.
+
+```bash
+# Example: Harvesting a Spanner database
+okf harvest db --driver spanner --conn "projects/my-gcp-project/instances/my-instance/databases/my-database" --output ./okf-bundle
+```
+
+## Recommended Authentication Approaches
+
+Because `okf` uses ADC, you must ensure your environment is authenticated *before* running the tool.
+
+### 1. Local Development (Developer Workstation)
+
+The most secure and convenient method for local use is to authenticate with your personal Google account.
+
+```bash
+gcloud auth application-default login
+```
+
+This command opens a browser window for authentication and provisions short-lived ADC credentials in your local environment (`~/.config/gcloud`). The `okf` CLI will automatically detect and use these credentials.
+
+### 2. CI/CD Pipelines (e.g., GitHub Actions)
+
+For automated workflows, use Google's official authentication actions to securely provision ADC via Workload Identity Federation (WIF). This avoids the need to store long-lived JSON keys in your repository secrets.
+
+```yaml
+steps:
+  - id: auth
+    uses: google-github-actions/auth@v3
+    with:
+      workload_identity_provider: 'projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider'
+      service_account: 'my-service-account@my-gcp-project.iam.gserviceaccount.com'
+  
+  - name: Run OKF Harvester
+    run: okf harvest db --driver bigquery --conn my-gcp-project --dataset e_commerce
+```
+
+### 3. Google Cloud Compute Environments
+
+If you are running the `okf` CLI inside a Google Cloud environment (e.g., Compute Engine, GKE, Cloud Run), **you do not need to do anything**. 
+
+Simply ensure that the Service Account attached to the compute instance has the necessary IAM roles (e.g., `roles/bigquery.metadataViewer` or `roles/spanner.databaseReader`). ADC will automatically fetch temporary credentials from the internal GCP metadata server.
+
+### 4. Legacy Environments (JSON Keys)
+
+If you must use a static service account key (e.g., in legacy Docker environments), download the JSON key and set the `GOOGLE_APPLICATION_CREDENTIALS` environment variable before running the harvester:
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
+okf harvest db --driver bigquery --conn my-gcp-project --dataset e_commerce
+```
+
+---
+
+<!-- Source: https://okfgo.dev/docs/guides/marketplace-publishing.md -->
+
+# Publishing OKF Lint to GitHub Marketplace & GitLab CI/CD Catalog
+
+This guide provides step-by-step instructions for publishing and releasing the **`okf lint`** GitHub Action and GitLab CI Component to the **GitHub Marketplace** and **GitLab CI/CD Catalog**.
+
+---
+
+## 🐙 1. GitHub Marketplace Publishing Guide
+
+### Prerequisites
+1. **Repository Visibility:** The repository (`abcubed3/okf`) must be **Public**.
+2. **Root `action.yml`:** The `action.yml` file must reside in the root of the default branch (`main`).
+3. **Branding & Description:** Ensure `action.yml` contains `name`, `description`, `author`, and `branding` fields:
+   ```yaml
+   name: 'OKFgo Lint'
+   description: 'Lint and validate Open Knowledge Format (OKF) markdown bundles for specification conformance and broken links.'
+   author: 'abcubed3'
+   branding:
+     icon: 'check-circle'
+     color: 'blue'
+   ```
+
+### Step 1: Draft a New Release on GitHub
+1. Navigate to your GitHub repository: `https://github.com/abcubed3/okf`.
+2. On the right sidebar, click **Releases** -> **Draft a new release**.
+3. Click **Choose a tag**, type `v1.0.0` (or your target version), and click **Create new tag: v1.0.0 on publish**.
+4. In the Release title, enter `OKF Lint Action v1.0.0`.
+
+### Step 2: Enable GitHub Marketplace Checkbox
+1. At the top of the release draft page, you will see a banner:
+   > **"Publish this Action to the GitHub Marketplace"**
+2. Check the box **Publish this Action to the GitHub Marketplace**.
+3. Fill out the required Marketplace metadata:
+   - **Primary Category:** *Code quality* or *Testing*
+   - **Secondary Category:** *Developer tools*
+   - **Icon & Color:** Will default to the values in `action.yml` (`check-circle` / `blue`).
+
+### Step 3: Publish Release
+1. Write release notes or click **Generate release notes**.
+2. Click **Publish release**.
+3. GitHub will validate the Action metadata and publish your Action live to the GitHub Marketplace at:
+   `https://github.com/marketplace/actions/okfgo-lint`
+
+### Step 4: Maintain Major Version Floating Tags (`v1`)
+GitHub Action best practices recommend providing a floating major version tag (e.g. `v1`) so users can pin `uses: abcubed3/okf@v1` and automatically receive non-breaking patch/minor updates.
+
+You can automate or manually update the floating `v1` tag:
+
+```bash
+# Push tag v1 to point to v1.0.0
+git tag -fa v1 -m "Update v1 tag alias to v1.0.0"
+git push origin v1 --force
+```
+
+---
+
+## 🦊 2. GitLab CI/CD Catalog Publishing Guide
+
+GitLab 16.0+ supports the official **GitLab CI/CD Catalog** for publishing reusable CI components.
+
+### Component Structure Overview
+```text
+okf/
+├── README.md                 # Documentation describing component usage
+├── .gitlab-ci.yml            # Tests component & runs release pipeline
+└── templates/
+    └── lint.yml              # Component definition using spec.inputs
+```
+
+### Step 1: Enable CI/CD Catalog Setting in GitLab
+1. Navigate to your project on GitLab: **Settings** -> **General**.
+2. Expand **Visibility, project features, permissions**.
+3. Scroll to **CI/CD Catalog resource** and toggle it **ON**.
+4. Click **Save changes**.
+
+### Step 2: Tag a Semantic Version Release
+Publishing a release tag automatically publishes the component to the GitLab CI/CD Catalog:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+### Step 3: Verify in GitLab CI/CD Catalog
+1. Go to **CI/CD** -> **Catalog** in GitLab.
+2. Search for `okf` or browse the **Testing / Code Quality** components.
+3. Users can include your component in their pipelines using:
+
+```yaml
+include:
+  - component: $CI_SERVER_FQDN/abcubed3/okf/lint@v1.0.0
+    inputs:
+      stage: test
+      path: '.'
+```
+
+---
+
+## 💡 Summary of User Usage
+
+| Marketplace / Platform | Inclusion Snippet |
+| :--- | :--- |
+| **GitHub Actions** | `uses: abcubed3/okf@v1` |
+| **GitLab CI/CD Catalog** | `- component: gitlab.com/abcubed3/okf/lint@v1.0.0` |
