@@ -18,30 +18,20 @@ async function initWasm(wasmUrl, execUrl) {
         const go = new Go();
         const url = wasmUrl || './wasm/okf-playground.wasm';
 
+        const resp = await fetch(url);
+        if (!resp.ok) {
+            throw new Error(`Failed to fetch WASM binary (${resp.status} ${resp.statusText})`);
+        }
+
+        const contentType = (resp.headers && typeof resp.headers.get === 'function')
+            ? (resp.headers.get('content-type') || '').toLowerCase()
+            : '';
+
         let instance;
-        if (typeof WebAssembly.instantiateStreaming === 'function') {
-            try {
-                const resp = await fetch(url);
-                if (!resp.ok) {
-                    throw new Error(`Failed to fetch WASM binary (${resp.status} ${resp.statusText})`);
-                }
-                const result = await WebAssembly.instantiateStreaming(resp, go.importObject);
-                instance = result.instance;
-            } catch (_) {
-                // Fallback when local dev servers serve .wasm without application/wasm MIME type
-                const resp = await fetch(url);
-                if (!resp.ok) {
-                    throw new Error(`Failed to fetch WASM binary (${resp.status} ${resp.statusText})`);
-                }
-                const bytes = await resp.arrayBuffer();
-                const result = await WebAssembly.instantiate(bytes, go.importObject);
-                instance = result.instance;
-            }
+        if (typeof WebAssembly.instantiateStreaming === 'function' && contentType.includes('application/wasm')) {
+            const result = await WebAssembly.instantiateStreaming(resp, go.importObject);
+            instance = result.instance;
         } else {
-            const resp = await fetch(url);
-            if (!resp.ok) {
-                throw new Error(`Failed to fetch WASM binary (${resp.status} ${resp.statusText})`);
-            }
             const bytes = await resp.arrayBuffer();
             const result = await WebAssembly.instantiate(bytes, go.importObject);
             instance = result.instance;
@@ -72,7 +62,10 @@ async function initWasm(wasmUrl, execUrl) {
             }
         }
         self.postMessage({ type: 'ready', info });
-    })();
+    })().catch((err) => {
+        initPromise = null;
+        throw err;
+    });
 
     return initPromise;
 }

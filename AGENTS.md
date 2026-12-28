@@ -38,6 +38,12 @@ If `task` (go-task) is not installed in your environment, run each underlying co
 - `task serve` — serve the site locally from the repository root.
 - `task functions:run` — run the Go telemetry proxy locally on `FUNCTIONS_PORT` (default `9501`).
 
+## Version Control (`jj`)
+
+- `abcubed3/okf-site` uses **colocated Jujutsu (`jj`) + Git** (`.jj/` alongside `.git/`).
+- Prefer `jj` over raw `git` (`jj status`, `jj diff`, `jj log`, `jj new`, `jj describe`, `jj commit`, `jj bookmark`, `jj git fetch`, `jj git push`), and always pass `--no-pager` in non-interactive or agent shells.
+- Keep `.git/` colocated (do not delete `.git/`); `jj` keeps it synchronized for GitHub Actions and Firebase Hosting workflows.
+
 ## Guardrails
 
 - Do not add runtime npm dependencies; keep the static site lightweight with zero external Node packages.
