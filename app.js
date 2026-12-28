@@ -87,6 +87,154 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // 1B. COPY AS MARKDOWN HANDLER (Docs pages)
+    const markdownCache = new Map();
+    const copyMarkdownButtons = document.querySelectorAll('.btn-copy-markdown');
+    copyMarkdownButtons.forEach(button => {
+        let resetTimer = null;
+        const labelEl = button.querySelector('.copy-md-text');
+        const originalLabel = labelEl ? labelEl.textContent : 'Copy as Markdown';
+
+        const showButtonFeedback = (message, stateClass, durationMs) => {
+            if (resetTimer) {
+                clearTimeout(resetTimer);
+            }
+            button.classList.remove('is-copied', 'is-error');
+            if (stateClass) {
+                button.classList.add(stateClass);
+            }
+            if (labelEl) {
+                labelEl.textContent = message;
+            }
+            resetTimer = setTimeout(() => {
+                button.classList.remove('is-copied', 'is-error');
+                if (labelEl) {
+                    labelEl.textContent = originalLabel;
+                }
+                resetTimer = null;
+            }, durationMs);
+        };
+
+        button.addEventListener('click', async () => {
+            const mdUrl = button.getAttribute('data-markdown-url');
+            if (!mdUrl) return;
+
+            let markdownText = markdownCache.get(mdUrl);
+            if (typeof markdownText !== 'string') {
+                try {
+                    const response = await fetch(mdUrl);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    markdownText = await response.text();
+                    markdownCache.set(mdUrl, markdownText);
+                } catch (err) {
+                    console.error('Failed to fetch Markdown source:', err);
+                    showButtonFeedback('Copy failed', 'is-error', 2400);
+                    return;
+                }
+            }
+
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+                showButtonFeedback('Clipboard blocked', 'is-error', 2400);
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(markdownText);
+                showButtonFeedback('Copied!', 'is-copied', 1800);
+            } catch (err) {
+                console.error('Failed to write Markdown to clipboard:', err);
+                showButtonFeedback('Clipboard blocked', 'is-error', 2400);
+            }
+        });
+    });
+
+    // 1C. DOCS TABLE OF CONTENTS SCROLL-SPY
+    const tocLinks = Array.from(document.querySelectorAll('.docs-toc-link[data-toc-target]'));
+    if (tocLinks.length > 0) {
+        const headingEntries = [];
+        const seenHeadingIds = new Set();
+
+        tocLinks.forEach(link => {
+            const id = link.getAttribute('data-toc-target');
+            if (!id || seenHeadingIds.has(id)) return;
+            const headingEl = document.getElementById(id);
+            if (headingEl) {
+                seenHeadingIds.add(id);
+                headingEntries.push({ id, el: headingEl });
+            }
+        });
+
+        if (headingEntries.length > 0) {
+            let activeHeadingId = headingEntries[0].id;
+            const setActiveTocLink = (id) => {
+                if (!id) return;
+                activeHeadingId = id;
+                tocLinks.forEach(link => {
+                    const isActive = link.getAttribute('data-toc-target') === id;
+                    link.classList.toggle('active', isActive);
+                    if (isActive) {
+                        link.setAttribute('aria-current', 'location');
+                    } else {
+                        link.removeAttribute('aria-current');
+                    }
+                });
+            };
+
+            tocLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    const id = link.getAttribute('data-toc-target');
+                    if (id) setActiveTocLink(id);
+                    const mobileToc = link.closest('.docs-toc-mobile');
+                    if (mobileToc && mobileToc.open) {
+                        mobileToc.open = false;
+                    }
+                });
+            });
+
+            if (typeof IntersectionObserver === 'function') {
+                const visibleIds = new Set();
+                const tocObserver = new IntersectionObserver(
+                    (entries) => {
+                        entries.forEach(entry => {
+                            if (entry.isIntersecting) {
+                                visibleIds.add(entry.target.id);
+                            } else {
+                                visibleIds.delete(entry.target.id);
+                            }
+                        });
+
+                        const firstVisible = headingEntries.find(h => visibleIds.has(h.id));
+                        if (firstVisible) {
+                            setActiveTocLink(firstVisible.id);
+                            return;
+                        }
+
+                        // Fallback to the last heading scrolled above the viewport fold
+                        let fallbackId = headingEntries[0].id;
+                        for (const item of headingEntries) {
+                            if (item.el.getBoundingClientRect().top <= 120) {
+                                fallbackId = item.id;
+                            } else {
+                                break;
+                            }
+                        }
+                        if (fallbackId !== activeHeadingId) {
+                            setActiveTocLink(fallbackId);
+                        }
+                    },
+                    {
+                        rootMargin: '-80px 0px -65% 0px',
+                        threshold: [0, 1]
+                    }
+                );
+
+                headingEntries.forEach(item => tocObserver.observe(item.el));
+            }
+        }
+    }
+
     // 2. HERO INSTALL METHOD SWITCHER
     const installOptions = {
         shell: {
